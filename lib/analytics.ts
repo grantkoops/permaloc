@@ -343,3 +343,29 @@ async function classify(convo: { role: string; content: string }[], facts: { lea
     return null;
   }
 }
+
+// ---- Popular topics, for the chat window's suggested questions ----
+let topicCache: { at: number; topics: { topic: string; n: number }[]; sessions: number } | null = null;
+
+/** Topic counts from the last 30 days of real conversations (demo data excluded). Cached for 10 minutes. */
+export async function popularTopics(): Promise<{ topics: { topic: string; n: number }[]; sessions: number }> {
+  if (topicCache && Date.now() - topicCache.at < 10 * 60_000) return topicCache;
+  const sql = db();
+  if (!sql) return { topics: [], sessions: 0 };
+  try {
+    await schemaReady;
+    const rows = await sql<{ topic: string; n: number }[]>`
+      select t as topic, count(*)::int as n
+      from chat_sessions, unnest(topics) as t
+      where started_at > now() - interval '30 days' and id not like 'demo-%'
+      group by t order by n desc`;
+    const [{ sessions }] = await sql<{ sessions: number }[]>`
+      select count(*)::int as sessions from chat_sessions
+      where started_at > now() - interval '30 days' and id not like 'demo-%'`;
+    topicCache = { at: Date.now(), topics: rows.map((r) => ({ topic: r.topic, n: r.n })), sessions };
+    return topicCache;
+  } catch (e) {
+    console.error("[analytics] popularTopics failed", e);
+    return { topics: [], sessions: 0 };
+  }
+}

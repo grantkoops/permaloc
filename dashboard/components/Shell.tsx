@@ -1,11 +1,16 @@
 import Link from "next/link";
+import { LEAF_PATH } from "@/lib/leafPath";
 
 export default function Shell({ active, exportHref, children }: { active: "overview" | "sessions"; exportHref?: string; children: React.ReactNode }) {
   return (
     <div className="shell">
       <header className="topbar">
         <div className="brand">
-          <div className="logo" aria-hidden>P</div>
+          <div className="logo" aria-hidden>
+            <svg viewBox="-12 0 48 48">
+              <path fill="#4DB971" d={LEAF_PATH} />
+            </svg>
+          </div>
           <div>
             <div className="brand-title">Permaloc Assistant</div>
             <div className="brand-sub">Chatbot reports</div>

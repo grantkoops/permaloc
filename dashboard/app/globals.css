@@ -72,6 +72,7 @@ code { font-size: 12.5px; background: var(--surface-2); padding: 1px 5px; border
 .topbar { display: flex; align-items: center; gap: 20px; padding: 10px 24px; background: var(--brand); color: var(--brand-ink); flex-wrap: wrap; }
 .brand { display: flex; align-items: center; gap: 10px; }
 .logo { width: 32px; height: 32px; border-radius: 8px; background: #fff; color: #1f5130; font-weight: 800; display: grid; place-items: center; }
+.logo svg { width: 24px; height: 24px; }
 .brand-title { font-weight: 650; }
 .brand-sub { font-size: 12px; opacity: 0.8; }
 .tabs { display: flex; gap: 4px; }

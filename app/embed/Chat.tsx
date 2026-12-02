@@ -12,13 +12,9 @@ const CAD_URL = "https://permaloc.com/cad-by-application/";
 const GREETING =
   "Hi! I'm the Permaloc assistant. I can help with product specs, installation, estimating how much edging you need, or finding where to buy. What are you working on?";
 
-const SUGGESTIONS = [
-  "Help me choose the right edging",
-  "Which edging is best for paver patios?",
-  "How much edging do I need for 240 ft?",
-  "Where can I buy Permaloc in Ohio?",
-  "Can I get samples or a quote?",
-];
+// Shown only if /api/suggestions can't be reached; normally the server picks 1-2 based on
+// the page, the visitor's state and what people have been asking (lib/suggestions.ts).
+const FALLBACK_SUGGESTIONS = ["Help me choose the right edging", "Where can I buy Permaloc near me?"];
 
 const STORAGE_KEY = "permaloc-chat-v1";
 const SESSION_KEY = "permaloc-chat-session";
@@ -58,6 +54,21 @@ export default function Chat({ embedded }: { embedded: boolean }) {
   const [status, setStatus] = useState<string | null>(null);
   const [quickReplies, setQuickReplies] = useState<string[]>([]);
   const [zoomed, setZoomed] = useState<DiagramSpec | null>(null);
+  const [suggestions, setSuggestions] = useState<string[] | null>(null);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    const page = analyticsMeta().pageUrl;
+    fetch(`/api/suggestions?page=${encodeURIComponent(page || "")}`, { signal: ctrl.signal })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then((d: { suggestions?: string[] }) =>
+        setSuggestions(Array.isArray(d.suggestions) && d.suggestions.length ? d.suggestions.slice(0, 2) : FALLBACK_SUGGESTIONS),
+      )
+      .catch((e) => {
+        if ((e as Error).name !== "AbortError") setSuggestions(FALLBACK_SUGGESTIONS);
+      });
+    return () => ctrl.abort();
+  }, []);
   const listRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -194,9 +205,9 @@ export default function Chat({ embedded }: { embedded: boolean }) {
 
       <div className="messages" ref={listRef} aria-live="polite">
         <Bubble role="assistant" content={GREETING} />
-        {messages.length === 0 && (
+        {messages.length === 0 && suggestions && (
           <div className="suggestions">
-            {SUGGESTIONS.map((s) => (
+            {suggestions.map((s) => (
               <button key={s} onClick={() => send(s)}>{s}</button>
             ))}
           </div>
