@@ -46,11 +46,19 @@ export function parseProduct(recommendation: string, hintFamily?: string) {
     .filter((l) => l && !/^recommend(ed)?:?$/i.test(l));
   // When a leaf offers two choices ("... or ..."), illustrate the first.
   const line = (lines[0] ?? "").split(/\s+or\s+/i)[0];
+  // Deep green roofs stack CleanLine XL on a GeoEdge; the hint (GeoEdge) is the base product there.
+  const stack = line.match(/(\d+(?:\.\d+)?)"\s*CleanLine XL stacked.*?(\d+(?:\.\d+)?)"\s*overlap/i);
   const fam =
+    (stack && hintFamily ? FAMILIES.find((f) => f.name === hintFamily) : undefined) ??
     FAMILIES.find((f) => line.toLowerCase().includes(f.name.toLowerCase())) ??
     (hintFamily ? FAMILIES.find((f) => f.name === hintFamily) : undefined);
   if (!fam) return null;
-  const extender = /extender/i.test(line) ? 4 : 0;
+  const extender = stack ? parseFloat(stack[1]) - parseFloat(stack[2]) : /extender/i.test(line) ? 4 : 0;
+  const extraLabel = stack
+    ? ` + ${stack[1]}" CleanLine XL stacked (${stack[2]}" overlap)`
+    : extender
+      ? ' + 4" EX4 extender'
+      : "";
   const sizes = [...line.split(/\s+with\s+/i)[0].matchAll(/(\d+-\d+\/\d+|\d+\/\d+|\d*\.\d+|\d+)\s*"/g)].map((m) => ({ raw: m[1], v: parseInches(m[1]) }));
   let height = 4;
   let base = 0;
@@ -66,7 +74,7 @@ export function parseProduct(recommendation: string, hintFamily?: string) {
     case "StructurEdge":
     case "BrickBlock": // "thickness x height"
       height = sizes.length > 1 ? sizes[1].v : sizes[0]?.v ?? 1.75;
-      base = fam.name === "StructurEdge" ? 2.5 : 2.25;
+      base = fam.name === "StructurEdge" ? 1.5 : 2.25; // catalog base widths
       sizeLabel = sizes.map((s) => `${s.raw}"`).join(" x ");
       break;
     case "CleanLine XL":
@@ -75,7 +83,7 @@ export function parseProduct(recommendation: string, hintFamily?: string) {
       break;
     default: // "thickness x height"
       height = sizes.length > 1 ? sizes[1].v : sizes[0]?.v ?? 4;
-      base = fam.name === "PermaStrip" ? 2 : 0;
+      base = fam.name === "PermaStrip" ? 1.125 : 0; // catalog base width
       sizeLabel = sizes.map((s) => `${s.raw}"`).join(" x ");
   }
   return {
@@ -84,7 +92,8 @@ export function parseProduct(recommendation: string, hintFamily?: string) {
     height: height + extender,
     base,
     extender,
-    title: `${fam.name} ${sizeLabel}${extender ? ' + 4" EX4 extender' : ""}`.trim(),
+    title: `${fam.name} ${sizeLabel}${extraLabel}`.trim(),
+    stacked: !!stack,
   };
 }
 
@@ -214,7 +223,8 @@ export function buildDiagramSpec(path: Step[], recommendation: string): DiagramS
     anchor = { type: "none", length: 0, label: "" };
     subtitle = modular ? "Green roof, modular trays" : "Green roof, built up";
     notes.push("Sits on the waterproofing over the roof deck; no penetrations. Sections join with two 2.75\" sliding connectors.");
-    if (product.extender) notes.push('The EX4 extender adds 4" of height for deeper growing media.');
+    if (product.stacked) notes.push("For this depth, CleanLine XL is stacked on top of the GeoEdge and bolted through the overlap.");
+    else if (product.extender) notes.push('The EX4 extender adds 4" of height for deeper growing media.');
   }
 
   // Carry the decision tree's own special notes through.

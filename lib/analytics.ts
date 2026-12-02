@@ -132,6 +132,9 @@ export function noteToolCall(s: TurnSignals, name: string, input: unknown, resul
       productsIn(res.recommendation.split("\n").slice(0, 2).join(" ")).forEach((p) => s.products.add(p));
     }
     if (res.status === "transfer_to_specialist") s.transferred = true;
+  } else if (name === "lookup_product_specs") {
+    productsIn([inp.product_line, inp.text].filter((v) => typeof v === "string").join(" ")).forEach((p) => s.products.add(p));
+    if (Array.isArray(res.parts)) (res.parts as { description?: string }[]).forEach((p) => productsIn(p.description ?? "").forEach((x) => s.products.add(x)));
   } else if (name === "show_installation_diagram" && typeof inp.product === "string") {
     s.products.add(inp.product);
   } else if (name === "calculate_materials" && typeof res.product === "string") {

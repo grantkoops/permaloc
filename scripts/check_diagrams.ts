@@ -14,9 +14,9 @@ const walk = (n: Node, path: { question: string; answer: string }[]) => {
     if (n.result.transfer_to_specialist) return void skipped++;
     const spec = buildDiagramSpec(path, n.result.recommendation);
     const why = !spec ? "no product parsed"
-      : !(spec.product.height > 0 && spec.product.height < 18) ? `bad height ${spec.product.height}`
+      : !(spec.product.height > 0 && spec.product.height <= 20) ? `bad height ${spec.product.height}`
       : spec.inside.length === 0 ? "no layers"
-      : spec.inside.some((l) => !(l.thickness >= 0) || l.thickness > 18) ? "bad layer thickness"
+      : spec.inside.some((l) => !(l.thickness >= 0) || l.thickness > 20) ? "bad layer thickness"
       : null;
     if (why) failures.push(`${why}: ${path.map((p) => p.answer).join(" > ")} => ${n.result.recommendation.split("\n").slice(0, 2).join(" ")}`);
     else { ok++; byTitle.set(spec!.product.family, (byTitle.get(spec!.product.family) ?? 0) + 1); }

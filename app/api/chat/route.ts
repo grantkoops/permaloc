@@ -162,6 +162,7 @@ export async function POST(req: Request) {
 function statusFor(tool: string) {
   if (tool === "recommend_product") return "Checking the product guide…";
   if (tool === "show_installation_diagram") return "Drawing the cross-section…";
+  if (tool === "lookup_product_specs") return "Checking the product catalog…";
   if (tool === "calculate_materials") return "Calculating materials…";
   if (tool === "find_sales_contact") return "Looking up your sales contact…";
   if (tool === "submit_lead") return "Sending your details to the sales team…";

@@ -1,5 +1,7 @@
 # Permaloc Corporation: Chatbot Knowledge Base
 
+> **Source of truth:** for part numbers and exact specs (sizes, finishes, weights, stakes, box quantities, availability), Permaloc's product catalog (the lookup_product_specs tool) is authoritative and overrides this document.
+>
 > **Note:** where Permaloc's own documents disagree, the conflict is stated. Anything not published is marked **NOT FOUND**. Retailer data is labeled as such.
 >
 > **Chatbot rule:** when a spec is marked NOT FOUND or as conflicting, tell the customer to confirm with Permaloc at **1-800-356-9660** or with their local dealer.
@@ -13,7 +15,8 @@
 - **Headquarters:** 13505 Barry Street, Holland, Michigan 49424 USA.
 - **Founded:** October 1983, by landscape architect Dan Zwier. Early growth came from a trade-show order, and sales began in spring 1984. The company says it "began to take firm root" in 1986.
 - **Material:** extruded aluminum. Spec sheets name **6063 aluminum alloy** for the GeoEdge, CleanLine XL, StructurEdge, PermaStrip and ResinStop lines. Catalog entries for CleanLine and GeoEdge say they are made from recycled aluminum and are 100% recyclable. Many products **qualify for LEED points** (CleanLine, PermaStrip and GeoEdge are named).
-- **Made in USA:** **NOT FOUND.** No Permaloc page in the results states country of manufacture. The only evidence is the Michigan headquarters and the "manufactured by Permaloc Corporation, Holland MI" line on spec sheets. The bot must not claim "Made in USA".
+- **Made in USA:** yes, confirmed by Permaloc. Aluminum products are manufactured in **Holland, Michigan, USA** (product catalog). Steel spikes are sourced and their origin varies, so don't make the claim for spikes.
+- **Material and recycled content (catalog):** aluminum alloys 6063-T52, 6063-T6, 6005-T5 and 6061-T6; recyclable; recycled content 6% post-consumer and 49% post-industrial.
 - **International:** the site has an International page (https://permaloc.com/international/) with a "Become a Distributor" option. Details: NOT FOUND.
 
 Sources: https://permaloc.com/about/ · https://permaloc.com/blog/the-founding-of-permaloc/ · https://permaloc.com/contact/ · https://permaloc.com/downloads/Permaloc_Catalog.pdf · https://permaloc.com/downloads/specs/se10part.pdf · https://permaloc.com/downloads/specs/ge10part.pdf
@@ -84,7 +87,7 @@ The current portfolio (https://permaloc.com/edging/ and https://permaloc.com/pro
 
 **General length rule (FAQ):** landscape edgings come in 8 ft or 16 ft lengths. Hardscape restraints (the L-shaped and green-build types) come in 8 ft lengths only. ResinStop is an exception at 7.5 ft.
 
-**General stake rule (FAQ):** standard stakes for aluminum edging are 12 in. tall. Permaloc also makes 18 in. and 24 in. stakes for special applications. "Each 8' piece includes 3 stakes and each 16' piece includes 5 stakes" (PermaStrip 16 ft is an exception; see below). The stakes are barbed.
+**General stake rule (FAQ):** standard stakes for aluminum edging are 12 in. tall. Permaloc also makes 18 in. and 24 in. stakes for special applications. "Each 8' piece includes 3 stakes and each 16' piece includes 5 stakes" (PermaStrip 16 ft includes 8; see below). The stakes are barbed. Maximum stakes per piece (catalog): 8 ft pieces take 3; 16 ft CleanLine, ProLine and ProSlide LT take up to 8; 16 ft ProSlide takes its 5 included.
 
 Sources: https://permaloc.com/edging/ · https://permaloc.com/products/ · https://permaloc.com/faq/
 
@@ -107,9 +110,9 @@ Sources: https://permaloc.com/edging/ · https://permaloc.com/products/ · https
 - **Purpose:** heavy-duty version, preferred for heavy foot traffic, very large aggregates or demanding conditions. The 12 in. height is often used for curves or raised beds.
 - **Sizes:** 3/16" thick in 5", 6" and 8" heights, plus a 12" height (thickness of the 12" NOT FOUND).
 - **Piece lengths:** 8 ft and 16 ft.
-- **Finishes:** Mill, Black DuraFlex, and Bronze DuraFlex (8 ft only). The older catalog also lists Green DuraFlex, which conflicts with the spec sheet.
+- **Finishes:** Mill, Black DuraFlex and Bronze DuraFlex (catalog). There is no Green DuraFlex.
 - **Connection:** **XLR Adaptor** joins sections to avoid weak points at the joint. For a permanent joint, screw the adaptor to the edging.
-- **Stakes:** heavy-duty 18 in. interlocking aluminum stakes. Each 8 ft section includes 3 stakes and 3 XLR adaptors. 24 in. stakes are available. Stake count per 16 ft section: NOT FOUND.
+- **Stakes:** heavy-duty 18 in. interlocking aluminum stakes. Each 8 ft section includes 3 stakes and 3 XLR adaptors; each 16 ft section includes 5 stakes (catalog). 24 in. stakes are available.
 - **Install:** dig the trench 1 in. deeper than the bottom of the edging. Set the top at most 1/2 in. above the surface material; edging set higher than 1/2 in. above grade may be a trip hazard in foot-traffic areas.
 - **Accessories:** 5" XL corner (DuraFlex) is listed.
 - **URL:** https://permaloc.com/edging/cleanline-xl/ (spec: https://permaloc.com/downloads/specs/xl10part.pdf)
@@ -118,7 +121,7 @@ Sources: https://permaloc.com/edging/ · https://permaloc.com/products/ · https
 - **Purpose:** residential and light-commercial aluminum landscape edging. The older catalog calls it a "medium duty" series. It is flexible enough for curves.
 - **Sizes:** the current page lists **1/8" x 4"** only. The older catalog listed more sizes; treat those as discontinued or unconfirmed.
 - **Piece lengths:** 8 ft and 16 ft.
-- **Finishes:** NOT FOUND on Permaloc pages. Retailers list Mill and Green DuraFlex (retailer data).
+- **Finishes:** Mill, Black DuraFlex, Green DuraFlex, Bronze DuraFlex (catalog).
 - **Connection:** patented stakeless snap-down connection that permanently interlocks adjacent sections.
 - **Stakes:** 12 in. aluminum stakes; 3 per 8 ft section and 5 per 16 ft section (ProLine CAD drawing pl1.pdf). One catalog excerpt mentioned 18 in. stakes for ProLine, which conflicts with this; 12 in. is the consistent figure.
 - **URL:** https://permaloc.com/edging/proline/ (CAD: https://permaloc.com/downloads/CAD/pl1.pdf)
@@ -129,7 +132,7 @@ Sources: https://permaloc.com/edging/ · https://permaloc.com/products/ · https
 - **Piece lengths:** 8 ft and 16 ft.
 - **Finishes:** Mill, Black DuraFlex, Green DuraFlex, Bronze DuraFlex, Black Anodized.
 - **Connection:** sections **telescope/slide together** using channels along the top and bottom edges. The joint needs no stake, so stakes can be spaced evenly along the section.
-- **Stakes:** heavy-duty 12 in. interlocking aluminum stakes; 3 per 8 ft piece and 5 per 16 ft piece. The FAQ adds that an 8 ft piece has no extra stake pockets, while 3 additional stakes can be bought for a 16 ft piece. (One distributor, FC Elevator, lists four stakes for a 16 ft 3 in. piece, which conflicts.)
+- **Stakes:** heavy-duty 12 in. interlocking aluminum stakes; 3 per 8 ft piece and 5 per 16 ft piece. Per the catalog, a 16 ft ProSlide piece takes a maximum of 5 stakes (the 5 included). A "No Loops" 16 ft version (60100NL) includes 4.
 - **Accessories:** 4" mill-finish ProSlide corner set.
 - **URL:** https://permaloc.com/edging/proslide/
 
@@ -137,7 +140,7 @@ Sources: https://permaloc.com/edging/ · https://permaloc.com/products/ · https
 - **Purpose:** economy-grade aluminum landscape edging engineered for residential landscapes. Good for curves.
 - **Size:** 1/8" x 4" (3.2 mm x 102 mm).
 - **Piece lengths:** 8 ft and 16 ft.
-- **Finishes:** NOT FOUND.
+- **Finishes:** Mill, Black DuraFlex, Green DuraFlex, Bronze DuraFlex (catalog).
 - **Connection:** stakeless slide connection. Slide the ends straight into each other with **at least 2 in. of overlap** (spec sheet).
 - **Stakes:** 12 in. aluminum stakes; 3 per 8 ft and 5 per 16 ft (FAQ figures).
 - **Install:** drive the stakes through the loops until locked. Set the top about 1/2 in. above compacted grade on the turf side.
@@ -149,7 +152,7 @@ Sources: https://permaloc.com/edging/ · https://permaloc.com/products/ · https
 - **Piece lengths:** 16 ft with a rigid base, or 8 ft with "V" notches cut in the base for slight flexibility on gentle curves.
 - **Finishes:** Mill, Black DuraFlex.
 - **Connection:** sliding connection system that aligns sections during installation. A 1" universal sliding connector is listed as an accessory.
-- **Stakes:** 12 in. aluminum stakes; 3 per 8 ft section and **8 per 16 ft section** (spec sheet). The generic FAQ figure of 5 per 16 ft conflicts; use the spec sheet figure.
+- **Stakes:** 12 in. aluminum stakes; 3 per 8 ft section and **8 per 16 ft section** (confirmed by the catalog).
 - **Install:** set the top of the edging 1/2 in. above turf finish grade.
 - **URL:** https://permaloc.com/edging/permastrip/ (spec: https://permaloc.com/downloads/specs/ps10part.pdf)
 
@@ -182,7 +185,8 @@ Sources: https://permaloc.com/edging/ · https://permaloc.com/products/ · https
 ### 6.9 AsphaltEdge
 - **Purpose:** flexible, L-shaped restraint for asphalt.
 - **Sizes (wall height x base):** the product page lists 1" x 2-1/4" and 1-1/2" x 2-1/4". The CAD drawing and tech specs list more: 2" x 2.25", 2.5" x 2.25", 3" x 3", 4" x 3", with tech specs mentioning depths up to 6".
-- **Piece length:** 8 ft.
+- **Piece length:** 8 ft. Metric sizes are also listed: 30, 40 and 50 mm high in 2 m lengths (catalog).
+- **Finishes:** Mill, Black DuraFlex (catalog).
 - **Anchoring:** 3/8" x 10" bright spiral steel spike, a 3/16" x 1-1/2" concrete nail, or a powder-actuated pin. Spikes go 4 in. to 12 in. on center over aggregate base (short spec).
 - **URL:** https://permaloc.com/edging/asphaltedge/ (spec: https://permaloc.com/downloads/specs/ae10part.pdf)
 
@@ -190,7 +194,8 @@ Sources: https://permaloc.com/edging/ · https://permaloc.com/products/ · https
 - **Purpose:** flexible restraint for running tracks, jogging trails, and tennis, basketball and other court surfaces.
 - **Sizes (wall height x base):** 2" x 2-1/4", 2-1/2" x 2-1/4", 3" x 3", 4" x 3", 5" x 3", 6" x 3". The catalog entry starts at 1" x 2-1/4".
 - **Piece length:** 8 ft.
-- **Anchoring:** NOT FOUND specifically for AthletEdge.
+- **Finishes:** Mill, Black DuraFlex (catalog).
+- **Anchoring:** not published specifically for AthletEdge; the CAD details show 3/8" x 10" spiral spikes at 12" o.c. on aggregate, or Ramset/Hilti pins on concrete.
 - **URL:** https://permaloc.com/edging/athletedge/
 
 ### 6.11 GeoEdge (green roof and permeable pavement)
@@ -198,7 +203,7 @@ Sources: https://permaloc.com/edging/ · https://permaloc.com/products/ · https
 - **Profile:** L-shaped, with a solid wall or a slotted wall for water runoff.
 - **Heights:** 3" through 8-1/2", including 3-1/2", 4", 4-1/4", 4-1/2", 4-3/4", 5-1/2", 6-1/2" and 7-1/2" (spec sheet). Many profiles are 3.25" wide. The short spec uses a different set of standard heights.
 - **Piece length:** 8 ft.
-- **Finishes:** NOT FOUND on Permaloc pages. A retailer lists Black DuraFlex.
+- **Finishes:** Mill, Black DuraFlex, Bronze DuraFlex (catalog). Most GeoEdge sizes are special order; check availability with lookup_product_specs.
 - **Connection:** two 2.75" (70 mm) sliding connectors. Crimping the sidewall connectors with a Permaloc Crimp Tool is optional.
 - **Components** (https://permaloc.com/edging/geoedge-components/): EX4 height extender (adds 4 in. increments); 12" corners in each GeoEdge height; capture plates to attach geogrid textile; square drain boxes and covers in each GeoEdge size.
 - **Install:** backfill should extend at least 12 in. (304 mm) beyond the edge restraint.
@@ -218,7 +223,7 @@ Sources: https://permaloc.com/edging/ · https://permaloc.com/products/ · https
 - **Steel spikes:** spiral and smooth, bright finish (flat head, diamond point).
 - **Corner sets:** for example, the ProSlide 4" mill corner set and the CleanLine XL 5" corner.
 - **1" universal sliding connector** (PermaStrip).
-- **Skimmer Plate:** listed in the site menu; details NOT FOUND.
+- **Skimmer Plate:** 1/4" x 8" x 24" aluminum plate, Mill finish (part 70800, catalog).
 - **URL:** https://permaloc.com/edging/accessories/
 
 ---
@@ -246,7 +251,7 @@ Sources: https://permaloc.com/faq/ · https://permaloc.com/blog/how-to-install-l
 - **What lengths?** Landscape edging comes in 8 ft or 16 ft pieces. L-shaped hardscape and green-build restraints come in 8 ft only.
 - **Are stakes included?** Yes. Each 8 ft piece includes 3 stakes and each 16 ft piece includes 5 (PermaStrip 16 ft includes 8 per its spec; CleanLine XL uses 18 in. stakes).
 - **Stake length?** 12 in. standard. 18 in. and 24 in. stakes are made for special applications.
-- **Can I add stakes?** An 8 ft piece has no extra stake pockets. For a 16 ft piece, 3 additional stakes can be bought.
+- **Can I add stakes?** An 8 ft piece has no extra stake pockets. A 16 ft CleanLine, ProLine or ProSlide LT piece takes up to 3 more (8 total); a 16 ft ProSlide piece takes only its 5 (catalog).
 - **What circle can one piece make?** An 8 ft piece makes a circle of 7'4" circumference, 2'4" diameter, 1'2" radius. A 16 ft piece makes a circle about 4'11" in diameter.
 - **Will it rust?** The aluminum "will not rust, rot, or break down in any way."
 - **Will it heave out of the ground?** The extrusion is designed to resist frost heave, the connections are engineered not to separate underground, and the 12 in. barbed stakes hold it in place.
@@ -263,11 +268,7 @@ Sources: https://permaloc.com/faq/ · https://permaloc.com/blog/how-to-install-l
 
 ## 9. NOT FOUND summary
 
-- "Made in USA" or country-of-manufacture statement
 - Named sales reps or regional territories, with their phones or emails
-- Finishes for ProLine, ProSlide LT, GeoEdge, AsphaltEdge, AthletEdge (on Permaloc pages)
-- Stakes per 16 ft CleanLine XL section
-- StructurEdge required spike spacing on center; AthletEdge anchoring
-- Skimmer Plate details
+- StructurEdge required spike spacing on center
 - Any product named StraightEdge, GeoTerrace, BedFlex or "terrace system" (these do not appear to exist)
 - Prices (dealer-only)

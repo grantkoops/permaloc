@@ -2,6 +2,7 @@
 const nextConfig = {
   // Ship the knowledge files with the chat function so it can read them at runtime.
   outputFileTracingIncludes: { "/api/chat": ["./knowledge/**/*"] },
+  outputFileTracingExcludes: { "/api/chat": ["./knowledge/source/**/*"] },
   async headers() {
     return [
       {

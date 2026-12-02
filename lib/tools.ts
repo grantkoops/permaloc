@@ -3,6 +3,7 @@ import { z } from "zod";
 import { loadKnowledge } from "./knowledge";
 import { applicationTypes, findExamplePath, walkDecisionTree } from "./decisionTree";
 import type { DiagramSpec } from "./diagramTypes";
+import { catalogLines, lookupCatalog } from "./catalog";
 
 type BetaTool = Anthropic.Beta.BetaToolUnion;
 
@@ -32,6 +33,30 @@ export function buildTools(): BetaTool[] {
           },
         },
         required: ["answers"],
+        additionalProperties: false,
+      },
+    },
+    {
+      name: "lookup_product_specs",
+      description:
+        "Permaloc's official product catalog (481 part numbers). Use it for any part number, exact size, thickness, finish, " +
+        "piece length, weight, stakes included or maximum stakes, connection type, box quantity or box part number, availability " +
+        "(stock vs. special order), material, alloy, recycled content or manufacturing location, and for each line's spec sheet, " +
+        "install instructions and video links. Look up by part_number, or filter by product_line plus any of height, thickness, finish, length, " +
+        "or free text. Set include_alternates only when the visitor asks for other options. " +
+        `Product lines: ${catalogLines().join(", ")}.`,
+      input_schema: {
+        type: "object",
+        properties: {
+          part_number: { type: "string", description: "Exact part or box part number, e.g. 10300 or 10300-015." },
+          product_line: { type: "string" },
+          height: { type: "string", description: 'e.g. 4" or 5.5"' },
+          thickness: { type: "string", description: 'e.g. 1/8" or 3/16"' },
+          finish: { type: "string", description: "Mill, Black DuraFlex, Green DuraFlex, Bronze DuraFlex, Black Anodized…" },
+          length: { type: "string", description: "Piece length, e.g. 8' or 16'" },
+          text: { type: "string", description: "Words that must appear in the description, e.g. 'corner' or 'grade change'." },
+          include_alternates: { type: "boolean", description: "True only when the visitor asks for alternatives (other lengths, finishes, lines, lower-cost options)." },
+        },
         additionalProperties: false,
       },
     },
@@ -132,6 +157,16 @@ export function buildTools(): BetaTool[] {
 
 // ---------- Tool implementations ----------
 
+const CatalogInput = z.object({
+  part_number: z.string().max(40).optional(),
+  product_line: z.string().max(60).optional(),
+  height: z.string().max(20).optional(),
+  thickness: z.string().max(20).optional(),
+  finish: z.string().max(40).optional(),
+  length: z.string().max(20).optional(),
+  text: z.string().max(100).optional(),
+  include_alternates: z.boolean().optional(),
+});
 const RecommendInput = z.object({ answers: z.array(z.string().max(200)).max(10) });
 const DiagramInput = z.object({ product: z.string().max(40), application: z.string().max(40).optional(), height_in: z.number().positive().max(20).optional() });
 
@@ -295,6 +330,7 @@ export async function runTool(name: string, input: unknown): Promise<{ content: 
     let result: unknown;
     if (name === "recommend_product") result = walkDecisionTree(RecommendInput.parse(input).answers);
     else if (name === "show_installation_diagram") result = showDiagram(input);
+    else if (name === "lookup_product_specs") result = lookupCatalog(CatalogInput.parse(input));
     else if (name === "calculate_materials") result = calculateMaterials(input);
     else if (name === "find_sales_contact") result = findSalesContact(input);
     else if (name === "submit_lead") result = await submitLead(input);

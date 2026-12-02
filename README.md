@@ -8,6 +8,7 @@ An AI assistant for permaloc.com, built on Claude (Anthropic API) with Next.js a
 |---|---|
 | Product recommendations | The `recommend_product` tool walks Permaloc's decision tree (`knowledge/decision-tree.json`, built from `knowledge/source/decision-tree.xlsx`) one question at a time. The chat shows each question's options as buttons. Configurations the tree sends to a specialist become a lead. |
 | Installation diagrams | Every recommendation shows a to-scale, labeled cross-section built from the visitor's answers (`lib/diagram.ts` → `app/embed/CrossSection.tsx`). It can be enlarged and saved as SVG. `show_installation_diagram` draws a typical install on request. Drawing conventions follow Permaloc's CAD details at permaloc.com/cad-by-application. |
+| Product catalog | `lookup_product_specs` answers part numbers and exact specs (sizes, finishes, weights, stakes, box quantities, availability, links) from `knowledge/catalog.json`, built from Permaloc's workbook `knowledge/source/catalog.xlsx`. It overrides the general knowledge base. Alternates appear only when a visitor asks, and parts with no stock status are referred to sales. |
 | Product Q&A | Answers from `knowledge/permaloc.md`, which is loaded into the system prompt and prompt-cached. It can also read live permaloc.com pages (web fetch is limited to that domain). |
 | Installation help | Uses the install steps and FAQ in the knowledge base, with links to the relevant pages. |
 | Quantity estimates | The `calculate_materials` tool does exact arithmetic for pieces and stakes from `knowledge/materials.json`. |
@@ -52,6 +53,8 @@ Optional attributes: `data-color` (bubble color), `data-position="left"`, `data-
 For production, set `ALLOWED_FRAME_ANCESTORS="https://www.permaloc.com https://permaloc.com"` so other sites can't embed the chat.
 
 ## Keeping the knowledge current
+
+- **Product catalog:** edit `knowledge/source/catalog.xlsx` (same sheets and columns), then run `python3 scripts/build_catalog.py` and commit both files. The script corrects feet/inch typos, drops supplier details and internal waste figures, and lists any part numbers that are referenced but missing.
 
 - **Diagrams:** after changing the decision tree, run `npx tsx scripts/check_diagrams.ts` to confirm every path still produces a drawing. To review drawings, run the app with `DIAGRAM_PREVIEW=1` and open `/embed/diagrams-preview`. That page returns a 404 otherwise.
 
