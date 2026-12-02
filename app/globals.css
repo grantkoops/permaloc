@@ -17,6 +17,7 @@ body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; 
 .chat-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: var(--brand); color: #fff; }
 .brand { display: flex; align-items: center; gap: 10px; }
 .logo { width: 34px; height: 34px; border-radius: 8px; background: #fff; color: var(--brand); font-weight: 800; display: grid; place-items: center; }
+.logo svg { width: 26px; height: 26px; }
 .title { font-weight: 650; }
 .subtitle { font-size: 12px; opacity: .8; }
 .header-actions { display: flex; gap: 4px; }

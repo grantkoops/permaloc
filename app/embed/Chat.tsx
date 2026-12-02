@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { DiagramSpec } from "@/lib/diagramTypes";
 import CrossSection from "./CrossSection";
+import { LEAF_PATH } from "@/lib/leafPath";
 
 type Msg = { role: "user" | "assistant"; content: string; diagram?: DiagramSpec };
 
@@ -171,7 +172,11 @@ export default function Chat({ embedded }: { embedded: boolean }) {
     <div className={`chat ${embedded ? "embedded" : "standalone"}`}>
       <header className="chat-header">
         <div className="brand">
-          <div className="logo" aria-hidden>P</div>
+          <div className="logo" aria-hidden>
+            <svg viewBox="-12 0 48 48">
+              <path fill="#4DB971" d={LEAF_PATH} />
+            </svg>
+          </div>
           <div>
             <div className="title">Permaloc Assistant</div>
             <div className="subtitle">Aluminum landscape edging</div>
