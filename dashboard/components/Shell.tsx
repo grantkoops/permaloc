@@ -1,7 +1,17 @@
 import Link from "next/link";
+import { href, type Filters } from "@/lib/filters";
 import { LEAF_PATH } from "@/lib/leafPath";
 
-export default function Shell({ active, exportHref, children }: { active: "overview" | "sessions"; exportHref?: string; children: React.ReactNode }) {
+export type Tab = "overview" | "locations" | "products" | "conversations" | "sessions";
+const TABS: [Tab, string, string][] = [
+  ["overview", "/", "Overview"],
+  ["locations", "/locations", "Location"],
+  ["products", "/products", "Products"],
+  ["conversations", "/conversations", "Conversations"],
+  ["sessions", "/sessions", "Sessions"],
+];
+
+export default function Shell({ active, exportHref, filters, children }: { active: Tab; exportHref?: string; filters?: Filters; children: React.ReactNode }) {
   return (
     <div className="shell">
       <header className="topbar">
@@ -17,8 +27,9 @@ export default function Shell({ active, exportHref, children }: { active: "overv
           </div>
         </div>
         <nav className="tabs">
-          <Link href="/" className={active === "overview" ? "on" : ""}>Overview</Link>
-          <Link href="/sessions" className={active === "sessions" ? "on" : ""}>Sessions</Link>
+          {TABS.map(([key, path, text]) => (
+            <Link key={key} href={filters ? href(path, { ...filters, q: undefined }) : path} className={active === key ? "on" : ""} aria-current={active === key ? "page" : undefined}>{text}</Link>
+          ))}
         </nav>
         <div className="top-actions">
           {exportHref && <a className="btn" href={exportHref}>Export CSV</a>}

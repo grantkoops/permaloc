@@ -22,10 +22,10 @@ export default async function Sessions({ searchParams }: { searchParams: Promise
   };
 
   return (
-    <Shell active="sessions" exportHref={href("/api/export", f)}>
+    <Shell active="sessions" filters={f} exportHref={href("/api/export", f)}>
       <FilterBar f={f} path="/sessions" />
       <form className="search" action="/sessions" method="get">
-        {Object.entries({ range: f.range === "custom" ? undefined : f.range, from: f.from, to: f.to, country: f.country, region: f.region, conclusion: f.conclusion, product: f.product, topic: f.topic })
+        {Object.entries({ range: f.range === "custom" ? undefined : f.range, from: f.from, to: f.to, country: f.country, region: f.region, conclusion: f.conclusion, product: f.product, topic: f.topic, sentiment: f.sentiment })
           .filter(([, v]) => v)
           .map(([k, v]) => <input key={k} type="hidden" name={k} value={v} />)}
         <input type="search" name="q" defaultValue={f.q} placeholder="Search summaries and transcripts…" aria-label="Search sessions" />

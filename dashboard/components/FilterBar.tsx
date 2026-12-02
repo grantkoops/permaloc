@@ -10,6 +10,7 @@ export default function FilterBar({ f, path }: { f: Filters; path: string }) {
   if (f.conclusion) chips.push({ text: `Conclusion: ${label(CONCLUSION_LABELS, f.conclusion)}`, remove: { conclusion: undefined } });
   if (f.product) chips.push({ text: `Product: ${f.product}`, remove: { product: undefined } });
   if (f.topic) chips.push({ text: `Topic: ${label(TOPIC_LABELS, f.topic)}`, remove: { topic: undefined } });
+  if (f.sentiment) chips.push({ text: `Sentiment: ${f.sentiment[0].toUpperCase()}${f.sentiment.slice(1)}`, remove: { sentiment: undefined } });
   if (f.q) chips.push({ text: `Search: “${f.q}”`, remove: { q: undefined } });
 
   return (

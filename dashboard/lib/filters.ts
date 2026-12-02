@@ -19,6 +19,7 @@ export type Filters = {
   conclusion?: string;
   product?: string;
   topic?: string;
+  sentiment?: string;
   q?: string;
 };
 
@@ -43,6 +44,7 @@ export function parseFilters(sp: SP): Filters {
     conclusion: code(one(sp.conclusion)),
     product: code(one(sp.product)),
     topic: code(one(sp.topic)),
+    sentiment: code(one(sp.sentiment))?.toLowerCase(),
     q: one(sp.q)?.slice(0, 100),
   };
 }
@@ -55,7 +57,7 @@ export function href(path: string, f: Filters, over: Partial<Filters> = {}) {
     if (m.from) p.set("from", m.from);
     if (m.to) p.set("to", m.to);
   } else if (m.range !== "30d") p.set("range", m.range);
-  for (const k of ["country", "region", "conclusion", "product", "topic", "q"] as const) if (m[k]) p.set(k, m[k]!);
+  for (const k of ["country", "region", "conclusion", "product", "topic", "sentiment", "q"] as const) if (m[k]) p.set(k, m[k]!);
   const s = p.toString();
   return s ? `${path}?${s}` : path;
 }

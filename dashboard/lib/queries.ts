@@ -60,6 +60,7 @@ function dims(sql: Sql, f: Filters): Fragment {
     ${f.conclusion ? sql`and coalesce(conclusion, outcome) = ${f.conclusion}` : sql``}
     ${f.product ? sql`and ${f.product} = any(products)` : sql``}
     ${f.topic ? sql`and ${f.topic} = any(topics)` : sql``}
+    ${f.sentiment ? sql`and sentiment = ${f.sentiment}` : sql``}
     ${f.q ? sql`and (summary ilike ${"%" + f.q + "%"} or transcript::text ilike ${"%" + f.q + "%"})` : sql``}`;
 }
 
@@ -117,14 +118,16 @@ export type Totals = {
 export type Row = { key: string | null; key2?: string | null; n: number };
 export type TrendPoint = { bucket: string; sessions: number; visitors: number; leads: number };
 
-export async function overview(f: Filters, b: Bounds) {
+/** Breakdown lists for the selected range. `full` returns longer lists for the drill-down pages. */
+export async function overview(f: Filters, b: Bounds, full = false) {
+  const L = (n: number) => (full ? Math.max(n * 3, 25) : n);
   const sql = conn();
   const w = where(sql, f, b);
   const top = (expr: Fragment, limit = 10, from: Fragment = sql`chat_sessions`) =>
     sql<Row[]>`select ${expr} as key, count(*)::int as n from ${from} ${w} group by 1 order by 2 desc, 1 limit ${limit}`;
   const unit = b.unit;
 
-  const [totals, trend, countries, regions, cities, conclusions, productsDiscussed, productsRecommended, applications, topics, customers, requests, sentiment, pages] =
+  const [totals, trend, countries, regions, cities, conclusions, productsDiscussed, productsRecommended, applications, topics, requests, sentiment, pages] =
     await Promise.all([
       sql<Totals[]>`
         select count(*)::int as sessions,
@@ -149,23 +152,22 @@ export async function overview(f: Filters, b: Bounds) {
           count(s.id)::int as sessions, count(distinct s.visitor)::int as visitors, count(s.id) filter (where s.lead_submitted)::int as leads
         from buckets left join s on s.bucket = buckets.bucket
         group by buckets.bucket order by buckets.bucket`,
-      top(sql`country`, 12),
+      top(sql`country`, L(12)),
       sql<Row[]>`select region as key, country as key2, count(*)::int as n from chat_sessions ${w} and region is not null
-        group by 1, 2 order by 3 desc, 1 limit 12`,
+        group by 1, 2 order by 3 desc, 1 limit ${L(12)}`,
       sql<Row[]>`select city as key, coalesce(region, country) as key2, count(*)::int as n from chat_sessions ${w} and city is not null
-        group by 1, 2 order by 3 desc, 1 limit 10`,
+        group by 1, 2 order by 3 desc, 1 limit ${L(10)}`,
       top(sql`coalesce(conclusion, outcome)`, 12),
-      top(sql`p`, 14, sql`chat_sessions cross join lateral unnest(products) as p`),
-      top(sql`recommended_product`, 10, sql`chat_sessions`).then((r) => r.filter((x) => x.key)),
-      top(sql`application`, 12).then((r) => r.filter((x) => x.key)),
+      top(sql`p`, L(14), sql`chat_sessions cross join lateral unnest(products) as p`),
+      top(sql`recommended_product`, L(10), sql`chat_sessions`).then((r) => r.filter((x) => x.key)),
+      top(sql`application`, L(12)).then((r) => r.filter((x) => x.key)),
       top(sql`t`, 12, sql`chat_sessions cross join lateral unnest(topics) as t`),
-      top(sql`coalesce(lead_customer_type, customer_type)`, 8),
       sql<Row[]>`select lead_request_type as key, count(*)::int as n from chat_sessions ${w} and lead_submitted group by 1 order by 2 desc limit 8`,
       top(sql`sentiment`, 4),
-      top(sql`page_url`, 8).then((r) => r.filter((x) => x.key)),
+      top(sql`page_url`, L(8)).then((r) => r.filter((x) => x.key)),
     ]);
 
-  return { totals: totals[0], trend, countries, regions, cities, conclusions, productsDiscussed, productsRecommended, applications, topics, customers, requests, sentiment, pages };
+  return { totals: totals[0], trend, countries, regions, cities, conclusions, productsDiscussed, productsRecommended, applications, topics, requests, sentiment, pages };
 }
 
 export type SessionRow = {
