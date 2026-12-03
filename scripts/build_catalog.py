@@ -109,6 +109,9 @@ def main():
         if fin == "Black DuraFlex" and desc.endswith("Black Finish"):
             desc = desc[: -len("Black Finish")] + fin
         desc = re.sub(r'(\s)(0\d\d)"x', r'\1.\2"x', desc)  # 075"x -> .075"x
+        # 0.65"x where the thickness column says .065" (21500V) -> .065"x
+        if rec.get("thickness"):
+            desc = re.sub(r'(\s)0\.(\d\d)"x', lambda m: f'{m[1]}.0{m[2]}"x' if rec["thickness"] == f'0.0{m[2]}"' else m[0], desc)
         rec["description"] = desc
         for k in REF_FIELDS:
             rec[k] = refs(rec[k])
