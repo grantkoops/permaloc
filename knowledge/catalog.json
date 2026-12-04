@@ -14817,5 +14817,46 @@
    "description": "Dies absorbed in to outer layer of aluminum",
    "standard": null
   }
- ]
+ ],
+ "joint_waste": {
+  "CleanLine": {
+   "8": 0.084,
+   "16": 0.042
+  },
+  "ProLine": {
+   "16": 0.042,
+   "8": 0.084
+  },
+  "CleanLine XL": {
+   "16": 0,
+   "8": 0
+  },
+  "PermaStrip": {
+   "16": 0,
+   "8": 0
+  },
+  "StructurEdge": {
+   "8": 0
+  },
+  "BrickBlock": {
+   "8": 0
+  },
+  "AsphaltEdge": {
+   "8": 0
+  },
+  "AthletEdge": {
+   "8": 0
+  },
+  "GeoEdge": {
+   "8": 0
+  },
+  "ProSlide": {
+   "16": 0.02,
+   "8": 0.042
+  },
+  "ProSlide LT": {
+   "16": 0.02,
+   "8": 0.042
+  }
+ }
 }

@@ -33,7 +33,13 @@ type Part = {
   made_in: string | null;
 };
 type LineInfo = Record<string, string | null>;
-type Catalog = { parts: Part[]; lines: Record<string, LineInfo>; finishes: { finish: string; description: string; standard: string | null }[] };
+type Catalog = {
+  parts: Part[];
+  lines: Record<string, LineInfo>;
+  finishes: { finish: string; description: string; standard: string | null }[];
+  /** Permaloc's "Calculated waste": fraction of each piece lost to the overlap at the joint, by line and piece length (ft). */
+  joint_waste?: Record<string, Record<string, number>>;
+};
 
 let cache: Catalog | null = null;
 function load(): Catalog | null {
@@ -45,6 +51,16 @@ function load(): Catalog | null {
     return null;
   }
   return cache;
+}
+
+/** Fraction of a piece's length lost to the joint overlap (Permaloc's figure), or null when the catalog has none. */
+export function jointWaste(line: string, pieceLengthFt: number): number | null {
+  const w = load()?.joint_waste?.[line]?.[String(pieceLengthFt)];
+  return typeof w === "number" ? w : null;
+}
+
+export function catalogPartCount(): number {
+  return load()?.parts.length ?? 0;
 }
 
 export function catalogLines(): string[] {

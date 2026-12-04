@@ -3,7 +3,7 @@ import { z } from "zod";
 import { loadKnowledge } from "./knowledge";
 import { applicationTypes, findExamplePath, walkDecisionTree } from "./decisionTree";
 import type { DiagramSpec } from "./diagramTypes";
-import { catalogLines, lookupCatalog } from "./catalog";
+import { catalogLines, catalogPartCount, jointWaste, lookupCatalog } from "./catalog";
 
 type BetaTool = Anthropic.Beta.BetaToolUnion;
 
@@ -39,7 +39,7 @@ export function buildTools(): BetaTool[] {
     {
       name: "lookup_product_specs",
       description:
-        "Permaloc's official product catalog (481 part numbers). Use it for any part number, exact size, thickness, finish, " +
+        `Permaloc's official product catalog (${catalogPartCount()} part numbers). ` + "Use it for any part number, exact size, thickness, finish, " +
         "piece length, weight, stakes included or maximum stakes, connection type, box quantity or box part number, availability " +
         "(stock vs. special order), material, alloy, recycled content or manufacturing location, and for each line's spec sheet, " +
         "install instructions and video links. Look up by part_number, or filter by product_line plus any of height, thickness, finish, length, " +
@@ -72,7 +72,11 @@ export function buildTools(): BetaTool[] {
           product_id: { type: "string", description: "Product line id from the known list." },
           linear_feet: { type: "number", description: "Total length of edging needed, in feet. Convert meters (x 3.281) first." },
           piece_length_ft: { type: "number", description: "Preferred piece length in feet if the line comes in more than one length. Optional." },
-          waste_percent: { type: "number", description: "Extra allowance for cuts and overlap, percent. Default 5." },
+          extra_allowance_percent: {
+            type: "number",
+            description:
+              "Optional extra allowance on top of Permaloc's joint overlap, percent, e.g. for many corners or curves. Default 0. Only set it if the visitor asks for extra.",
+          },
         },
         required: ["product_id", "linear_feet"],
         additionalProperties: false,
@@ -189,7 +193,7 @@ const CalcInput = z.object({
   product_id: z.string(),
   linear_feet: z.number().positive().max(1_000_000),
   piece_length_ft: z.number().positive().optional(),
-  waste_percent: z.number().min(0).max(50).optional(),
+  extra_allowance_percent: z.number().min(0).max(50).optional(),
 });
 
 const RepInput = z.object({
@@ -221,9 +225,32 @@ function calculateMaterials(raw: unknown) {
   if (!pieceLen) {
     return { error: `Piece length for ${product.name} isn't in our data. Suggest the visitor contact Permaloc for a takeoff.` };
   }
-  const waste = input.waste_percent ?? 5;
-  const totalFeet = input.linear_feet * (1 + waste / 100);
-  const pieces = Math.ceil(totalFeet / pieceLen);
+  // Permaloc's "Calculated waste": the share of each piece used up by the overlap at the joint
+  // (about 8 in for CleanLine/ProLine, 4 in for ProSlide, none for butt-jointed lines).
+  const overlap = jointWaste(product.name, pieceLen);
+  const extra = input.extra_allowance_percent ?? (overlap === null ? 5 : 0);
+  const coverageFt = pieceLen * (1 - (overlap ?? 0));
+  const neededFt = input.linear_feet * (1 + extra / 100);
+  const exact = neededFt / coverageFt;
+  const pieces = Math.max(1, Math.ceil(exact - 1e-9));
+
+  const ftIn = (ft: number) => {
+    let f = Math.floor(ft);
+    let i = Math.round((ft - f) * 12);
+    if (i === 12) (f += 1), (i = 0);
+    return i ? `${f} ft ${i} in` : `${f} ft`;
+  };
+  const r2 = (n: number) => Math.round(n * 100) / 100;
+  const overlapIn = overlap ? Math.round(overlap * pieceLen * 12) : 0;
+  const pct = (n: number) => `${r2(n * 100)}%`;
+  const result = r2(exact) === pieces ? `${pieces}` : `${r2(exact)}, rounded up to ${pieces}`;
+  const howCounted =
+    overlap === null
+      ? `No overlap figure from Permaloc for ${product.name}; used a general ${extra}% allowance: ${r2(neededFt)} ft / ${pieceLen} ft pieces = ${result} pieces.`
+      : (overlap > 0
+          ? `Each ${pieceLen} ft ${product.name} piece overlaps the next by about ${overlapIn} in (${pct(overlap)} of the piece), so it covers about ${ftIn(coverageFt)}. `
+          : `${product.name} pieces butt together with a connector, so each ${pieceLen} ft piece covers its full length. `) +
+        `${extra ? `${r2(neededFt)} ft (run plus ${extra}% extra)` : `${r2(input.linear_feet)} ft`} / ${r2(coverageFt)} ft per piece = ${result} pieces.`;
 
   let stakes: number | null = null;
   let stakeBasis = "Stake/spike count for this size isn't published in our data - confirm with Permaloc or a distributor.";
@@ -232,17 +259,21 @@ function calculateMaterials(raw: unknown) {
     stakes = pieces * perPiece;
     stakeBasis = `${perPiece} stakes per ${pieceLen} ft piece${product.stake_length_in ? ` (${product.stake_length_in} in stakes)` : ""}`;
   } else if (product.stake_spacing_in) {
-    stakes = Math.ceil((totalFeet * 12) / product.stake_spacing_in) + 1;
+    stakes = Math.ceil((neededFt * 12) / product.stake_spacing_in) + 1;
     stakeBasis = `one spike every ${product.stake_spacing_in} in (typical)`;
   }
 
   return {
     product: product.name,
     run_length_ft: input.linear_feet,
-    waste_percent: waste,
     piece_length_ft: pieceLen,
-    other_piece_lengths_ft: lengths.filter((l) => l !== pieceLen),
+    joint_overlap_percent: overlap === null ? null : r2(overlap * 100),
+    joint_overlap_in: overlap === null ? null : overlapIn,
+    coverage_per_piece_ft: r2(coverageFt),
+    extra_allowance_percent: extra,
     pieces_needed: pieces,
+    how_counted: howCounted,
+    other_piece_lengths_ft: lengths.filter((l) => l !== pieceLen),
     stakes_needed: stakes,
     stake_basis: stakeBasis,
     data_note: product.note,

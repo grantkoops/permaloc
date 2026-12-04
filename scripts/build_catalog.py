@@ -7,7 +7,9 @@ Sheets used: "Product Data" (one row per part number), "Product Line Data" (link
 "Finishes Data". Corrections applied here (the workbook itself is left unchanged):
 - inch values typed with a feet mark (3/16' -> 3/16", 2.75' -> 2.75"); 12' stakes -> 12"
 - description finish words that contradict the Finish column (finish column wins)
-- supplier sourcing details in fastener descriptions and the internal "Calculated waste" column are dropped
+- supplier sourcing details in fastener descriptions are dropped
+- "Calculated waste" (length lost to the overlap at each joint, as a fraction of the piece) is kept per
+  product line and piece length in "joint_waste", for the quantity calculator
 - alternate/accessory part numbers that have no row of their own are dropped (logged as warnings)
 """
 import json
@@ -87,6 +89,7 @@ def main():
     warnings = []
 
     parts = []
+    joint_waste = {}  # line -> {piece length ft: fraction}
     for raw in rows[1:]:
         if not any(v not in (None, "") for v in raw):
             continue
@@ -101,6 +104,13 @@ def main():
             rec[k] = fix_dim(rec[k])
         if rec["length"] == "12'" and (rec["line"] or "").startswith("Stakes"):
             rec["length"] = '12"'
+        w = raw[col["Calculated waste"]] if "Calculated waste" in col else None
+        m = re.fullmatch(r"(\d+(?:\.\d+)?)'", rec["length"] or "")
+        if isinstance(w, (int, float)) and m and rec["line"]:
+            ft = m[1].rstrip("0").rstrip(".") if "." in m[1] else m[1]
+            seen = joint_waste.setdefault(rec["line"], {}).setdefault(ft, w)
+            if seen != w:
+                warnings.append(f"{rec['part']}: calculated waste {w} differs from {seen} for other {rec['line']} {ft}' pieces")
         desc = rec["description"] or ""
         desc = re.split(r";\s*(Fastenal|Fastener SuperStore)", desc)[0].strip()  # supplier sourcing
         fin = rec["finish"]
@@ -151,7 +161,7 @@ def main():
         desc = (text(r[2]) or "").replace("Electrostatcially", "Electrostatically").replace("backed on", "baked on")
         finishes.append({"finish": text(r[0]), "description": desc, "standard": text(r[3])})
 
-    OUT.write_text(json.dumps({"source": SRC.name, "parts": parts, "lines": lines, "finishes": finishes}, indent=1, ensure_ascii=False) + "\n")
+    OUT.write_text(json.dumps({"source": SRC.name, "parts": parts, "lines": lines, "finishes": finishes, "joint_waste": joint_waste}, indent=1, ensure_ascii=False) + "\n")
     print(f"Wrote {OUT.relative_to(ROOT)}: {len(parts)} parts, {len(lines)} product lines, {len(finishes)} finishes")
     print(f"{len(warnings)} warnings")
     for w in warnings:
