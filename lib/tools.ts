@@ -330,7 +330,51 @@ function findSalesContact(raw: unknown) {
   };
 }
 
-export async function submitLead(raw: unknown) {
+const LEAD_FIELD_LABELS: [string, string][] = [
+  ["name", "Name"],
+  ["email", "Email"],
+  ["phone", "Phone"],
+  ["company", "Company"],
+  ["customer_type", "Visitor type"],
+  ["location", "Location"],
+  ["request_type", "Request"],
+  ["products_of_interest", "Products"],
+  ["project_details", "Project details"],
+  ["submitted_at", "Submitted"],
+];
+
+const fieldText = (k: string, v: unknown) =>
+  k === "submitted_at"
+    ? new Date(String(v)).toLocaleString("en-US", { timeZone: "America/Detroit", dateStyle: "medium", timeStyle: "short" }) + " ET"
+    : k === "request_type" || k === "customer_type"
+      ? String(v).replace(/_/g, " ")
+      : String(v);
+
+/** Lead email body: the visitor's details, plus a link to the full conversation in the dashboard. */
+function leadEmailHtml(record: Record<string, unknown>, sessionUrl: string | null) {
+  const rows = LEAD_FIELD_LABELS.filter(([k]) => record[k])
+    .map(([k, label]) => {
+      let v = escapeHtml(fieldText(k, record[k])).replace(/\n/g, "<br>");
+      if (k === "email") v = `<a href="mailto:${v}">${v}</a>`;
+      if (k === "phone") v = `<a href="tel:${escapeHtml(String(record[k]).replace(/[^\d+]/g, ""))}">${v}</a>`;
+      return `<tr><td style="padding:6px 16px 6px 0;color:#66706a;vertical-align:top;white-space:nowrap">${label}</td><td style="padding:6px 0">${v}</td></tr>`;
+    })
+    .join("");
+  const link = sessionUrl
+    ? `<p style="margin:20px 0 0"><a href="${escapeHtml(sessionUrl)}" style="background:#1f5130;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600">View the full conversation</a></p>`
+    : "";
+  return `<div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1d2320;font-size:15px;line-height:1.5;max-width:560px">
+<h2 style="color:#1f5130;margin:0 0 4px">New lead from the website assistant</h2>
+<p style="margin:0 0 16px;color:#66706a">Reply to this email to answer the visitor directly.</p>
+<table style="border-collapse:collapse">${rows}</table>${link}</div>`;
+}
+
+function leadEmailText(record: Record<string, unknown>, sessionUrl: string | null) {
+  const lines = LEAD_FIELD_LABELS.filter(([k]) => record[k]).map(([k, label]) => `${label}: ${fieldText(k, record[k])}`);
+  return ["New lead from the website assistant", "", ...lines, ...(sessionUrl ? ["", `Full conversation: ${sessionUrl}`] : [])].join("\n");
+}
+
+export async function submitLead(raw: unknown, ctx: { sessionId?: string } = {}) {
   const lead = LeadInput.parse(raw);
   if (!lead.email && !lead.phone) {
     return { error: "Need an email or phone number before submitting. Ask the visitor for one." };
@@ -356,10 +400,8 @@ export async function submitLead(raw: unknown) {
   }
 
   if (process.env.RESEND_API_KEY && process.env.LEAD_TO_EMAIL) {
-    const rows = Object.entries(record)
-      .filter(([, v]) => v)
-      .map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#555">${escapeHtml(k)}</td><td>${escapeHtml(String(v))}</td></tr>`)
-      .join("");
+    const base = process.env.DASHBOARD_URL?.replace(/\/+$/, "");
+    const sessionUrl = base && ctx.sessionId && /^[A-Za-z0-9_-]{8,64}$/.test(ctx.sessionId) ? `${base}/sessions/${ctx.sessionId}` : null;
     try {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
@@ -368,8 +410,9 @@ export async function submitLead(raw: unknown) {
           from: process.env.LEAD_FROM_EMAIL || "Permaloc Chatbot <onboarding@resend.dev>",
           to: process.env.LEAD_TO_EMAIL.split(",").map((s) => s.trim()),
           reply_to: lead.email || undefined,
-          subject: `New chatbot lead: ${lead.name}${lead.company ? ` (${lead.company})` : ""} - ${lead.request_type}`,
-          html: `<h2>New lead from the website chatbot</h2><table>${rows}</table>`,
+          subject: `New website lead: ${lead.name}${lead.company ? ` (${lead.company})` : ""} - ${lead.request_type.replace(/_/g, " ")}`,
+          html: leadEmailHtml(record, sessionUrl),
+          text: leadEmailText(record, sessionUrl),
         }),
       });
       (res.ok ? deliveries : failures).push(`email ${res.status}`);
@@ -392,6 +435,7 @@ function escapeHtml(s: string) {
 export async function runTool(
   name: string,
   input: unknown,
+  ctx: { sessionId?: string } = {},
 ): Promise<{ content: string; isError: boolean; diagram?: DiagramSpec; form?: FormSpec }> {
   try {
     let result: unknown;
@@ -412,7 +456,7 @@ export async function runTool(
     else if (name === "lookup_product_specs") result = lookupCatalog(CatalogInput.parse(input));
     else if (name === "calculate_materials") result = calculateMaterials(input);
     else if (name === "find_sales_contact") result = findSalesContact(input);
-    else if (name === "submit_lead") result = await submitLead(input);
+    else if (name === "submit_lead") result = await submitLead(input, ctx);
     else return { content: `Unknown tool ${name}`, isError: true };
     const isError = typeof result === "object" && result !== null && "error" in result;
     // The drawing goes to the chat window; the model only learns that it was shown.

@@ -238,9 +238,15 @@ export async function session(id: string) {
 /** Streams every matching session for CSV export. */
 export async function exportRows(f: Filters, b: Bounds) {
   const sql = conn();
+  // The chatbot adds this column on its first chat after deploying; make sure it exists either way.
+  await sql`alter table if exists chat_sessions add column if not exists lead_details jsonb`;
   return sql`
     select id, started_at, last_message_at, user_messages, country, region, city, page_url, application, recommended_product,
       array_to_string(products, '; ') as products, array_to_string(topics, '; ') as topics, coalesce(conclusion, outcome) as conclusion,
-      lead_submitted, lead_request_type, coalesce(lead_customer_type, customer_type) as customer_type, sentiment, summary
+      lead_submitted, lead_request_type, coalesce(lead_customer_type, customer_type) as customer_type, sentiment, summary,
+      lead_details->>'name' as lead_name, lead_details->>'email' as lead_email, lead_details->>'phone' as lead_phone,
+      lead_details->>'company' as lead_company, lead_details->>'location' as lead_location,
+      lead_details->>'products_of_interest' as lead_products, lead_details->>'project_details' as lead_project_details,
+      lead_details->>'submitted_at' as lead_submitted_at, lead_details->>'via' as lead_via
     from chat_sessions ${where(sql, f, b)} order by started_at desc limit 50000`;
 }

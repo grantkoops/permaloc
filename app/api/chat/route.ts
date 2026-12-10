@@ -122,7 +122,7 @@ export async function POST(req: Request) {
           const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
           for (const t of toolUses) {
             send({ type: "status", text: statusFor(t.name) });
-            const r = await runTool(t.name, t.input);
+            const r = await runTool(t.name, t.input, { sessionId: typeof meta.sessionId === "string" ? meta.sessionId : undefined });
             noteToolCall(signals, t.name, t.input, r.content, r.isError);
             if (t.name === "submit_lead" && !r.isError) send({ type: "lead_submitted" });
             if (r.diagram) send({ type: "diagram", spec: r.diagram });

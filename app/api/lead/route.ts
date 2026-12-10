@@ -54,7 +54,7 @@ export async function POST(req: Request) {
     project_details: str(body.project_details, 4000),
   });
 
-  const result = await submitLead(lead);
+  const result = await submitLead(lead, { sessionId: typeof body.sessionId === "string" ? body.sessionId : undefined });
   if ("error" in result) return Response.json({ error: result.error }, { status: 400 });
   if (!result.ok) return Response.json({ error: "We couldn't send that just now. Please try again, or contact Permaloc directly." }, { status: 502 });
 
