@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { after } from "next/server";
 import { newTurnSignals, noteToolCall, recordTurn } from "@/lib/analytics";
 import { buildSystemPrompt } from "@/lib/prompt";
+import type { CtaAction } from "@/lib/leadForm";
 import { buildTools, runTool } from "@/lib/tools";
 
 export const runtime = "nodejs";
@@ -74,6 +75,8 @@ export async function POST(req: Request) {
   const stream = new ReadableStream({
     async start(controller) {
       const send = (event: Record<string, unknown>) => controller.enqueue(encoder.encode(JSON.stringify(event) + "\n"));
+      let decisionTreeOpen = false; // still asking decision-tree questions this turn
+      let formShown = false;
       try {
         for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
           const msgStream = client.beta.messages.stream(
@@ -123,11 +126,16 @@ export async function POST(req: Request) {
             noteToolCall(signals, t.name, t.input, r.content, r.isError);
             if (t.name === "submit_lead" && !r.isError) send({ type: "lead_submitted" });
             if (r.diagram) send({ type: "diagram", spec: r.diagram });
+            if (r.form) {
+              formShown = true;
+              send({ type: "form", form: r.form });
+            }
             if (t.name === "recommend_product" && !r.isError) {
               // Let the chat window show the decision tree's options as quick-reply buttons.
               const parsed = JSON.parse(r.content) as { status?: string; options?: string[] };
               const opts = parsed.status === "need_answer" || parsed.status === "invalid_answer" ? parsed.options : undefined;
               send({ type: "options", options: opts && opts.length <= 40 ? opts : [] });
+              decisionTreeOpen = !!opts?.length;
             }
             results.push({ type: "tool_result", tool_use_id: t.id, content: r.content, is_error: r.isError || undefined });
           }
@@ -135,6 +143,8 @@ export async function POST(req: Request) {
           if (signals.assistantText) signals.assistantText += "\n\n";
           send({ type: "text", text: "" });
         }
+        const cta = formShown || decisionTreeOpen || signals.lead ? [] : nextSteps(signals.tools, signals.recommendedProduct, signals.transferred);
+        if (cta.length) send({ type: "cta", actions: cta });
         send({ type: "done" });
       } catch (err) {
         if (err instanceof Anthropic.APIUserAbortError) {
@@ -159,6 +169,24 @@ export async function POST(req: Request) {
   });
 }
 
+// Next-step buttons under a reply that reached a milestone (a recommendation, an estimate, a rep lookup,
+// a spec answer). "form" buttons open the contact form; "ask" buttons send that question to the assistant.
+function nextSteps(tools: Set<string>, recommended: string | undefined, transferred: boolean): CtaAction[] {
+  if (transferred) return [{ label: "Talk to a product specialist", form: "spec_help" }];
+  if (tools.has("calculate_materials"))
+    return [{ label: "Get a quote", form: "quote" }, { label: "Where can I buy it?", ask: "Where can I buy Permaloc near me?" }];
+  if (recommended)
+    return [
+      { label: "Get a quote", form: "quote" },
+      { label: "Estimate quantities", ask: "How many pieces and stakes would I need?" },
+      { label: "Request samples", form: "samples" },
+    ];
+  if (tools.has("find_sales_contact")) return [{ label: "Have a rep contact me", form: "rep_contact" }];
+  if (tools.has("lookup_product_specs") || tools.has("show_installation_diagram"))
+    return [{ label: "Get a quote", form: "quote" }, { label: "Request samples", form: "samples" }];
+  return [];
+}
+
 function statusFor(tool: string) {
   if (tool === "recommend_product") return "Checking the product guide…";
   if (tool === "show_installation_diagram") return "Drawing the cross-section…";
@@ -166,5 +194,6 @@ function statusFor(tool: string) {
   if (tool === "calculate_materials") return "Calculating materials…";
   if (tool === "find_sales_contact") return "Looking up your sales contact…";
   if (tool === "submit_lead") return "Sending your details to the sales team…";
+  if (tool === "show_contact_form") return "Preparing a contact form…";
   return "Working…";
 }

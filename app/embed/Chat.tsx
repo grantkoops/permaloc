@@ -4,8 +4,17 @@ import { useEffect, useRef, useState } from "react";
 import type { DiagramSpec } from "@/lib/diagramTypes";
 import CrossSection from "./CrossSection";
 import { LEAF_PATH } from "@/lib/leafPath";
+import ContactForm from "./ContactForm";
+import { SESSION_KEY, analyticsMeta } from "./meta";
+import { productsMentioned, type CtaAction, type FormSpec, type RequestType } from "@/lib/leadForm";
 
-type Msg = { role: "user" | "assistant"; content: string; diagram?: DiagramSpec };
+type Msg = {
+  role: "user" | "assistant";
+  content: string;
+  diagram?: DiagramSpec;
+  form?: FormSpec & { sent?: boolean };
+  cta?: CtaAction[];
+};
 
 const CAD_URL = "https://permaloc.com/cad-by-application/";
 
@@ -17,34 +26,11 @@ const GREETING =
 const FALLBACK_SUGGESTIONS = ["Help me choose the right edging", "Where can I buy Permaloc near me?"];
 
 const STORAGE_KEY = "permaloc-chat-v1";
-const SESSION_KEY = "permaloc-chat-session";
-const VISITOR_KEY = "permaloc-chat-visitor";
 
-function newId() {
-  return (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/[^A-Za-z0-9-]/g, "");
-}
-
-// Anonymous ids for the reporting dashboard: one per conversation, one per browser.
-function storedId(storage: Storage | undefined, key: string) {
-  try {
-    let id = storage?.getItem(key);
-    if (!id) {
-      id = newId();
-      storage?.setItem(key, id);
-    }
-    return id;
-  } catch {
-    return newId();
-  }
-}
-
-function analyticsMeta() {
-  const pageUrl = new URLSearchParams(location.search).get("ref") || (window.parent === window ? location.href : document.referrer);
-  return {
-    sessionId: storedId(window.sessionStorage, SESSION_KEY),
-    visitorId: storedId(window.localStorage, VISITOR_KEY),
-    pageUrl,
-  };
+// Pre-fill for forms opened from a button: the product lines talked about so far.
+function projectSummary(messages: Msg[]): Partial<FormSpec> {
+  const products = productsMentioned(messages.map((m) => m.content).join("\n"));
+  return products.length ? { products_of_interest: products.join(", ") } : {};
 }
 
 export default function Chat({ embedded }: { embedded: boolean }) {
@@ -90,7 +76,14 @@ export default function Chat({ embedded }: { embedded: boolean }) {
     const content = text.trim();
     if (!content || busy) return;
     const history: Msg[] = [...messages, { role: "user", content }];
-    const apiHistory = history.map(({ role, content }) => ({ role, content }));
+    // Messages added by the window itself (the contact form) can put two assistant turns in a row: merge them.
+    const apiHistory: { role: Msg["role"]; content: string }[] = [];
+    for (const m of history) {
+      if (!m.content) continue;
+      const last = apiHistory[apiHistory.length - 1];
+      if (last && last.role === m.role) last.content += "\n\n" + m.content;
+      else apiHistory.push({ role: m.role, content: m.content });
+    }
     setMessages([...history, { role: "assistant", content: "" }]);
     setInput("");
     setQuickReplies([]);
@@ -103,8 +96,10 @@ export default function Chat({ embedded }: { embedded: boolean }) {
     let needBreak = false;
     let options: string[] = [];
     let diagram: DiagramSpec | undefined;
+    let form: FormSpec | undefined;
+    let cta: CtaAction[] | undefined;
     const update = () =>
-      setMessages((m) => [...m.slice(0, -1), { role: "assistant", content: reply, diagram }]);
+      setMessages((m) => [...m.slice(0, -1), { role: "assistant", content: reply, diagram, form, cta }]);
 
     try {
       const res = await fetch("/api/chat", {
@@ -143,6 +138,11 @@ export default function Chat({ embedded }: { embedded: boolean }) {
           } else if (ev.type === "diagram") {
             diagram = ev.spec;
             update();
+          } else if (ev.type === "form" && ev.form) {
+            form = ev.form;
+            update();
+          } else if (ev.type === "cta") {
+            cta = Array.isArray(ev.actions) ? ev.actions : undefined;
           } else if (ev.type === "options") {
             options = Array.isArray(ev.options) ? ev.options : [];
           } else if (ev.type === "status") {
@@ -166,6 +166,33 @@ export default function Chat({ embedded }: { embedded: boolean }) {
     }
   }
 
+  // Contact form opened from a button (header or next-step), without asking the assistant.
+  function openForm(request_type: RequestType) {
+    if (busy) return;
+    setQuickReplies([]);
+    const intro =
+      request_type === "quote"
+        ? "Happy to get you a quote. Add your details below and Permaloc's sales team will follow up."
+        : request_type === "samples"
+          ? "Sure. Tell us where to send samples and what you're working on, and the sales team will follow up."
+          : "Glad to connect you with Permaloc's sales team. Add your details below and they'll be in touch.";
+    const summary = projectSummary(messages);
+    setMessages((m) => [...m, { role: "assistant", content: intro, form: { request_type, ...summary } }]);
+  }
+
+  function formSent(index: number, name: string) {
+    const first = name.split(/\s+/)[0];
+    setMessages((m) => [
+      ...m.slice(0, index),
+      { ...m[index], form: { ...m[index].form!, sent: true } },
+      ...m.slice(index + 1),
+      {
+        role: "assistant",
+        content: `Thanks, ${first}! Your request is with Permaloc's sales team, and they'll follow up soon. Anything else I can help with in the meantime?`,
+      },
+    ]);
+  }
+
   function reset() {
     abortRef.current?.abort();
     try {
@@ -174,6 +201,11 @@ export default function Chat({ embedded }: { embedded: boolean }) {
     setMessages([]);
     setQuickReplies([]);
   }
+
+  const leadSent = messages.some((m) => m.form?.sent);
+  const last = messages[messages.length - 1];
+  // Next steps under the latest reply only; once a request is sent, drop the form buttons.
+  const ctaActions = last?.role === "assistant" && last.cta && !last.form ? last.cta.filter((a) => !(leadSent && a.form)) : [];
 
   function close() {
     window.parent?.postMessage({ type: "permaloc-chat:close" }, "*");
@@ -194,6 +226,9 @@ export default function Chat({ embedded }: { embedded: boolean }) {
           </div>
         </div>
         <div className="header-actions">
+          <button className="contact-btn" onClick={() => openForm("rep_contact")} disabled={busy || leadSent} title="Contact Permaloc's sales team">
+            {leadSent ? "Sent ✓" : <>Contact<span className="wide-only"> sales</span></>}
+          </button>
           {messages.length > 0 && (
             <button className="icon-btn" onClick={reset} title="Start over" aria-label="Start over">↺</button>
           )}
@@ -213,12 +248,32 @@ export default function Chat({ embedded }: { embedded: boolean }) {
           </div>
         )}
         {messages.map((m, i) =>
-          m.content || m.role === "user" || m.diagram ? (
+          m.content || m.role === "user" || m.diagram || m.form ? (
             <div key={i} className={`turn ${m.role}`}>
               {(m.content || m.role === "user") && <Bubble role={m.role} content={m.content} />}
               {m.diagram && <DiagramCard spec={m.diagram} onOpen={() => setZoomed(m.diagram!)} />}
+              {m.form && (
+                <ContactForm
+                  spec={m.form}
+                  sent={!!m.form.sent}
+                  onSent={(name) => formSent(i, name)}
+                />
+              )}
             </div>
           ) : null,
+        )}
+        {!busy && ctaActions.length > 0 && (
+          <div className="suggestions cta">
+            {ctaActions.map((a) => (
+              <button
+                key={a.label}
+                className={a.form ? "primary" : undefined}
+                onClick={() => (a.form ? openForm(a.form) : a.ask && send(a.ask))}
+              >
+                {a.label}
+              </button>
+            ))}
+          </div>
         )}
         {!busy && quickReplies.length > 0 && (
           <div className="suggestions quick-replies">

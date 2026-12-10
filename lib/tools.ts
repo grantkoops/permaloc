@@ -4,6 +4,7 @@ import { loadKnowledge } from "./knowledge";
 import { applicationTypes, findExamplePath, walkDecisionTree } from "./decisionTree";
 import type { DiagramSpec } from "./diagramTypes";
 import { catalogLines, catalogPartCount, jointWaste, lookupCatalog } from "./catalog";
+import { CUSTOMER_TYPES, REQUEST_TYPES, type FormSpec } from "./leadForm";
 
 type BetaTool = Anthropic.Beta.BetaToolUnion;
 
@@ -101,9 +102,35 @@ export function buildTools(): BetaTool[] {
       },
     },
     {
+      name: "show_contact_form",
+      description:
+        "Show a short contact form in the chat window so the visitor can send their details to the Permaloc sales team. " +
+        "This is the default way to collect a lead: use it when the visitor wants a quote, samples, pricing, a rep to contact them, " +
+        "help from a product specialist, or to become a dealer, and they agree to share their details. " +
+        "Pre-fill only what the visitor has actually told you; summarize their project (product, size, finish, quantity, timeline) in project_details. " +
+        "Never invent contact details.",
+      input_schema: {
+        type: "object",
+        properties: {
+          request_type: { type: "string", enum: [...REQUEST_TYPES] },
+          name: { type: "string" },
+          email: { type: "string" },
+          phone: { type: "string" },
+          company: { type: "string" },
+          customer_type: { type: "string", enum: [...CUSTOMER_TYPES] },
+          location: { type: "string", description: "City/state or ZIP the visitor gave." },
+          products_of_interest: { type: "string", description: "e.g. 'CleanLine 1/8\" x 4\" Black DuraFlex, 16 ft'" },
+          project_details: { type: "string", description: "Short summary of the project from the conversation: application, quantities, timeline." },
+        },
+        required: ["request_type"],
+        additionalProperties: false,
+      },
+    },
+    {
       name: "submit_lead",
       description:
         "Send a visitor's contact details and project request to the Permaloc sales team. " +
+        "Prefer show_contact_form; use this only when the visitor would rather type their details in the chat. " +
         "Only call this after the visitor has given at least their name and email (or phone) AND agreed to be contacted. " +
         "Never invent or guess any field.",
       input_schema: {
@@ -113,15 +140,9 @@ export function buildTools(): BetaTool[] {
           email: { type: "string" },
           phone: { type: "string" },
           company: { type: "string" },
-          customer_type: {
-            type: "string",
-            enum: ["contractor", "landscape_architect", "distributor", "homeowner", "other"],
-          },
+          customer_type: { type: "string", enum: [...CUSTOMER_TYPES] },
           location: { type: "string", description: "City/state or ZIP of the project or business." },
-          request_type: {
-            type: "string",
-            enum: ["quote", "samples", "rep_contact", "spec_help", "dealer_inquiry", "other"],
-          },
+          request_type: { type: "string", enum: [...REQUEST_TYPES] },
           products_of_interest: { type: "string" },
           project_details: { type: "string", description: "Quantities, timeline and anything else the visitor shared." },
         },
@@ -201,7 +222,19 @@ const RepInput = z.object({
   customer_type: z.string().optional(),
 });
 
-const LeadInput = z.object({
+const FormInput = z.object({
+  request_type: z.enum(REQUEST_TYPES),
+  name: z.string().max(200).optional(),
+  email: z.string().max(200).optional(),
+  phone: z.string().max(50).optional(),
+  company: z.string().max(200).optional(),
+  customer_type: z.enum(CUSTOMER_TYPES).optional(),
+  location: z.string().max(200).optional(),
+  products_of_interest: z.string().max(1000).optional(),
+  project_details: z.string().max(4000).optional(),
+});
+
+export const LeadInput = z.object({
   name: z.string().min(1).max(200),
   email: z.string().max(200).optional(),
   phone: z.string().max(50).optional(),
@@ -293,11 +326,11 @@ function findSalesContact(raw: unknown) {
     reps: [],
     note:
       "No territory-specific rep is in our data for this region. Use the general where-to-buy / contact information from the knowledge base, " +
-      "and offer to pass the visitor's details to the sales team (submit_lead) so the right rep can follow up.",
+      "and offer to pass the visitor's details to the sales team (show_contact_form, request_type rep_contact) so the right rep can follow up.",
   };
 }
 
-async function submitLead(raw: unknown) {
+export async function submitLead(raw: unknown) {
   const lead = LeadInput.parse(raw);
   if (!lead.email && !lead.phone) {
     return { error: "Need an email or phone number before submitting. Ask the visitor for one." };
@@ -356,9 +389,24 @@ function escapeHtml(s: string) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
-export async function runTool(name: string, input: unknown): Promise<{ content: string; isError: boolean; diagram?: DiagramSpec }> {
+export async function runTool(
+  name: string,
+  input: unknown,
+): Promise<{ content: string; isError: boolean; diagram?: DiagramSpec; form?: FormSpec }> {
   try {
     let result: unknown;
+    if (name === "show_contact_form") {
+      const form = FormInput.parse(input);
+      return {
+        content: JSON.stringify({
+          form_shown:
+            "A contact form is now shown under your reply, pre-filled with what you passed. In one short sentence, invite the visitor to check it and press Send. " +
+            "Don't ask for their contact details in the chat as well. If they'd rather not use the form, collect the details in chat and call submit_lead.",
+        }),
+        isError: false,
+        form,
+      };
+    }
     if (name === "recommend_product") result = walkDecisionTree(RecommendInput.parse(input).answers);
     else if (name === "show_installation_diagram") result = showDiagram(input);
     else if (name === "lookup_product_specs") result = lookupCatalog(CatalogInput.parse(input));

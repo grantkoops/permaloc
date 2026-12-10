@@ -258,3 +258,7 @@ td.summary { min-width: 260px; color: var(--ink-2); }
   .kpi-value { font-size: 24px; }
   .top-actions { margin-left: 0; }
 }
+
+.stack { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.card.lead { border-color: #b7dcc4; background: #f3faf5; }
+.card.lead a { color: inherit; font-weight: 600; }

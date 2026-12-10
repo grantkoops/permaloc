@@ -40,6 +40,8 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
     <Shell active="sessions">
       <p><Link href="/sessions" className="link">← All sessions</Link></p>
       <div className="detail">
+        <div className="stack">
+        {s.lead_details && <LeadCard d={s.lead_details} />}
         <section className="card">
           <h3>Session</h3>
           {s.summary && <p className="lede">{s.summary}</p>}
@@ -49,6 +51,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
             ))}
           </dl>
         </section>
+        </div>
         <section className="card">
           <h3>Transcript</h3>
           {!s.transcript?.length ? (
@@ -66,5 +69,32 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
         </section>
       </div>
     </Shell>
+  );
+}
+
+type Lead = NonNullable<Awaited<ReturnType<typeof session>>>["lead_details"];
+
+function LeadCard({ d }: { d: NonNullable<Lead> }) {
+  const rows: [string, React.ReactNode][] = [
+    ["Name", d.name],
+    ["Email", d.email ? <a href={`mailto:${d.email}`}>{d.email}</a> : null],
+    ["Phone", d.phone ? <a href={`tel:${d.phone.replace(/[^\d+]/g, "")}`}>{d.phone}</a> : null],
+    ["Company", d.company],
+    ["Location", d.location],
+    ["Visitor type", d.customer_type ? label(CUSTOMER_LABELS, d.customer_type) : null],
+    ["Request", d.request_type ? label(REQUEST_LABELS, d.request_type) : null],
+    ["Products", d.products_of_interest],
+    ["Project", d.project_details],
+    ["Sent", d.submitted_at ? `${dateTime(new Date(d.submitted_at), TZ)} · ${d.via === "form" ? "contact form" : "in chat"}` : null],
+  ];
+  return (
+    <section className="card lead">
+      <h3>Lead contact details</h3>
+      <dl className="facts">
+        {rows.filter(([, v]) => v).map(([k, v]) => (
+          <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
+        ))}
+      </dl>
+    </section>
   );
 }

@@ -210,6 +210,19 @@ export type SessionDetail = SessionRow & {
   transferred_to_specialist: boolean;
   rep_lookup_region: string | null;
   transcript: { role: string; content: string }[] | null;
+  lead_details: {
+    name?: string;
+    email?: string;
+    phone?: string;
+    company?: string;
+    customer_type?: string;
+    location?: string;
+    request_type?: string;
+    products_of_interest?: string;
+    project_details?: string;
+    via?: string;
+    submitted_at?: string;
+  } | null;
   visitor_sessions: number;
 };
 
