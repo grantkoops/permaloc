@@ -238,8 +238,6 @@ export async function session(id: string) {
 /** Streams every matching session for CSV export. */
 export async function exportRows(f: Filters, b: Bounds) {
   const sql = conn();
-  // The chatbot adds this column on its first chat after deploying; make sure it exists either way.
-  await sql`alter table if exists chat_sessions add column if not exists lead_details jsonb`;
   return sql`
     select id, started_at, last_message_at, user_messages, country, region, city, page_url, application, recommended_product,
       array_to_string(products, '; ') as products, array_to_string(topics, '; ') as topics, coalesce(conclusion, outcome) as conclusion,

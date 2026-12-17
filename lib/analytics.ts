@@ -82,6 +82,16 @@ create index if not exists chat_sessions_visitor_idx on chat_sessions (visitor_i
 alter table chat_sessions add column if not exists lead_details jsonb;
 `;
 
+// Trigram indexes so the dashboard's search box (summary / transcript "contains") stays fast as
+// conversations pile up. Kept apart from SCHEMA_SQL: if the database refuses the extension,
+// recording chats must keep working, and search just falls back to a scan.
+const SEARCH_INDEX_SQL = [
+  `create extension if not exists pg_trgm`,
+  `create index if not exists chat_sessions_summary_trgm on chat_sessions using gin (summary gin_trgm_ops)`,
+  `create index if not exists chat_sessions_transcript_trgm on chat_sessions using gin ((transcript::text) gin_trgm_ops)`,
+];
+let searchIndexReady: Promise<unknown> | null = null;
+
 type Sql = ReturnType<typeof postgres>;
 let sql: Sql | null = null;
 let schemaReady: Promise<unknown> | null = null;
@@ -97,6 +107,12 @@ function db(): Sql | null {
     schemaReady = null;
     throw e;
   });
+  const conn = sql;
+  searchIndexReady ??= schemaReady
+    .then(async () => {
+      for (const stmt of SEARCH_INDEX_SQL) await conn.unsafe(stmt);
+    })
+    .catch((e) => console.error("[analytics] search index setup skipped", (e as Error).message));
   return sql;
 }
 
