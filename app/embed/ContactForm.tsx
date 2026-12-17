@@ -1,13 +1,19 @@
 "use client";
 
 import { useState } from "react";
-import { CUSTOMER_TYPES, REQUEST_LABELS, REQUEST_TYPES, type FormSpec } from "@/lib/leadForm";
+import { REQUEST_LABELS, REQUEST_TYPES, type FormSpec, type RequestType } from "@/lib/leadForm";
 import { analyticsMeta } from "./meta";
 
-type Fields = Required<Omit<FormSpec, "customer_type">> & { customer_type: string };
-
-// Short labels for the pill buttons.
-const REQUEST_SHORT: Record<(typeof REQUEST_TYPES)[number], string> = {
+// The form's title for each request; the visitor can switch it with "change".
+const REQUEST_TITLES: Record<RequestType, string> = {
+  quote: "Get a quote",
+  samples: "Request samples",
+  rep_contact: "Talk to a sales rep",
+  spec_help: "Get help with specs",
+  dealer_inquiry: "Become a dealer",
+  other: "Contact Permaloc sales",
+};
+const REQUEST_SHORT: Record<RequestType, string> = {
   quote: "Quote",
   samples: "Samples",
   rep_contact: "Sales rep",
@@ -16,62 +22,53 @@ const REQUEST_SHORT: Record<(typeof REQUEST_TYPES)[number], string> = {
   other: "Other",
 };
 
-const CUSTOMER_SHORT: Record<(typeof CUSTOMER_TYPES)[number], string> = {
-  contractor: "Contractor",
-  landscape_architect: "Architect / specifier",
-  distributor: "Distributor",
-  homeowner: "Homeowner",
-  other: "Other",
-};
-
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// Contact form shown inside the chat, pre-filled with what the assistant already knows.
+/** One "Email or phone" box: anything with an @ is an email, otherwise a phone number. */
+function splitContact(v: string): { email?: string; phone?: string } {
+  const t = v.trim();
+  if (!t) return {};
+  return t.includes("@") ? { email: t } : { phone: t };
+}
+
+// Contact form shown inside the chat: name, email or phone, ZIP, and an optional note.
+// What the chat already learned (products, company, visitor type) is sent along without asking again.
 export default function ContactForm({ spec, sent, onSent }: { spec: FormSpec; sent: boolean; onSent: (name: string) => void }) {
-  const [f, setF] = useState<Fields>({
-    request_type: spec.request_type ?? "quote",
-    name: spec.name ?? "",
-    email: spec.email ?? "",
-    phone: spec.phone ?? "",
-    company: spec.company ?? "",
-    customer_type: spec.customer_type ?? "",
-    location: spec.location ?? "",
-    products_of_interest: spec.products_of_interest ?? "",
-    project_details: spec.project_details ?? "",
-  });
+  const [requestType, setRequestType] = useState<RequestType>(spec.request_type ?? "quote");
+  const [changing, setChanging] = useState(false);
+  const [name, setName] = useState(spec.name ?? "");
+  const [contact, setContact] = useState(spec.email || spec.phone || "");
+  const [zip, setZip] = useState(spec.location ?? "");
+  const [note, setNote] = useState(spec.project_details ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<"idle" | "sending" | "error">("idle");
   const [message, setMessage] = useState("");
   const [trap, setTrap] = useState("");
-  // Optional fields stay tucked away unless the chat already filled one in.
-  const [more, setMore] = useState(Boolean(spec.company || spec.location || spec.customer_type || spec.products_of_interest));
 
   if (sent) {
+    const c = splitContact(contact);
     return (
       <div className="lead-card sent" role="status">
         <strong>Request sent</strong>
-        <span>{REQUEST_LABELS[f.request_type]} · {f.name}{f.email ? ` · ${f.email}` : f.phone ? ` · ${f.phone}` : ""}</span>
+        <span>{REQUEST_LABELS[requestType]} · {name}{c.email ? ` · ${c.email}` : c.phone ? ` · ${c.phone}` : ""}</span>
       </div>
     );
   }
 
-  const set = (k: keyof Fields) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    setF({ ...f, [k]: e.target.value });
-    if (errors[k]) setErrors({ ...errors, [k]: "" });
-  };
-
   function validate() {
     const e: Record<string, string> = {};
-    if (!f.name.trim()) e.name = "Please enter your name.";
-    if (!f.email.trim() && !f.phone.trim()) e.email = "Please enter an email or phone number.";
-    else if (f.email.trim() && !EMAIL_RE.test(f.email.trim())) e.email = "That email doesn't look right.";
-    if (f.phone.trim() && f.phone.replace(/\D/g, "").length < 7) e.phone = "That phone number looks too short.";
+    if (!name.trim()) e.name = "Please enter your name.";
+    const c = splitContact(contact);
+    if (!c.email && !c.phone) e.contact = "Please enter an email or phone number.";
+    else if (c.email && !EMAIL_RE.test(c.email)) e.contact = "That email doesn't look right.";
+    else if (c.phone && !/\d/.test(c.phone)) e.contact = "Please enter a valid email or phone number.";
+    else if (c.phone && c.phone.replace(/\D/g, "").length < 7) e.contact = "That phone number looks too short.";
     setErrors(e);
     return !Object.values(e).some(Boolean);
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
+  async function submit(ev: React.FormEvent) {
+    ev.preventDefault();
     if (status === "sending" || !validate()) return;
     setStatus("sending");
     setMessage("");
@@ -79,14 +76,29 @@ export default function ContactForm({ spec, sent, onSent }: { spec: FormSpec; se
       const res = await fetch("/api/lead", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...f, website: trap, ...analyticsMeta() }),
+        body: JSON.stringify({
+          request_type: requestType,
+          name: name.trim(),
+          ...splitContact(contact),
+          location: zip.trim(),
+          project_details: note.trim(),
+          // Known from the chat; not asked again.
+          products_of_interest: spec.products_of_interest ?? "",
+          company: spec.company ?? "",
+          customer_type: spec.customer_type ?? "",
+          website: trap,
+          ...analyticsMeta(),
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (data.fields) setErrors(data.fields);
+        if (data.fields) {
+          const { email, phone, ...rest } = data.fields as Record<string, string>;
+          setErrors({ ...rest, contact: email || phone || "" });
+        }
         throw new Error(data.error || "Something went wrong. Please try again.");
       }
-      onSent(f.name.trim());
+      onSent(name.trim());
     } catch (err) {
       setStatus("error");
       setMessage((err as Error).message);
@@ -95,87 +107,79 @@ export default function ContactForm({ spec, sent, onSent }: { spec: FormSpec; se
     setStatus("idle");
   }
 
+  const clear = (k: string) => errors[k] && setErrors({ ...errors, [k]: "" });
   const err = (k: string) => (errors[k] ? <span className="field-error">{errors[k]}</span> : null);
-  const chip = (k: "request_type" | "customer_type", value: string, label: string, toggle = false) => {
-    const on = f[k] === value;
-    return (
-      <button
-        key={value}
-        type="button"
-        className={`chip${on ? " on" : ""}`}
-        aria-pressed={on}
-        onClick={() => setF({ ...f, [k]: toggle && on ? "" : value })}
-      >
-        {label}
-      </button>
-    );
-  };
 
   return (
     <form className="lead-card" onSubmit={submit} noValidate aria-label="Contact Permaloc's sales team">
       <div className="lead-head">
-        <div className="lead-title">Contact Permaloc sales</div>
-        <div className="lead-sub">A Permaloc specialist will follow up with you.</div>
+        <div className="lead-title-row">
+          <div className="lead-title">{REQUEST_TITLES[requestType]}</div>
+          {!changing && (
+            <button type="button" className="link-btn" onClick={() => setChanging(true)}>
+              change
+            </button>
+          )}
+        </div>
+        <div className="lead-sub">A Permaloc specialist will follow up.</div>
       </div>
 
-      <fieldset className="chips">
-        <legend>What can we help with?</legend>
-        {REQUEST_TYPES.map((t) => chip("request_type", t, REQUEST_SHORT[t]))}
-      </fieldset>
+      {changing && (
+        <div className="chips" role="group" aria-label="What can we help with?">
+          {REQUEST_TYPES.map((t) => (
+            <button
+              key={t}
+              type="button"
+              className={`chip${t === requestType ? " on" : ""}`}
+              aria-pressed={t === requestType}
+              onClick={() => {
+                setRequestType(t);
+                setChanging(false);
+              }}
+            >
+              {REQUEST_SHORT[t]}
+            </button>
+          ))}
+        </div>
+      )}
 
       <label className="field">
         <span>Name</span>
-        <input value={f.name} onChange={set("name")} autoComplete="name" placeholder="Your name" aria-invalid={!!errors.name} />
+        <input
+          value={name}
+          onChange={(e) => (setName(e.target.value), clear("name"))}
+          autoComplete="name"
+          aria-invalid={!!errors.name}
+        />
         {err("name")}
       </label>
-      <div className="row">
-        <label className="field">
-          <span>Email</span>
-          <input type="email" value={f.email} onChange={set("email")} autoComplete="email" placeholder="you@company.com" aria-invalid={!!errors.email} />
-        </label>
-        <label className="field">
-          <span>Phone</span>
-          <input type="tel" value={f.phone} onChange={set("phone")} autoComplete="tel" placeholder="(555) 555-5555" aria-invalid={!!errors.phone} />
-        </label>
-      </div>
-      {errors.email || errors.phone ? err(errors.email ? "email" : "phone") : <p className="hint">Email or phone, whichever you prefer.</p>}
-
       <label className="field">
-        <span>Project details</span>
-        <textarea
-          value={f.project_details}
-          onChange={set("project_details")}
-          rows={3}
-          placeholder="Length of edging, application, timeline…"
+        <span>Email or phone</span>
+        <input
+          value={contact}
+          onChange={(e) => (setContact(e.target.value), clear("contact"))}
+          autoComplete="email"
+          inputMode="email"
+          aria-invalid={!!errors.contact}
         />
+        {err("contact")}
       </label>
-
-      {more ? (
-        <div className="more">
-          <label className="field">
-            <span>Products</span>
-            <input value={f.products_of_interest} onChange={set("products_of_interest")} placeholder="e.g. CleanLine 4&quot; Black DuraFlex" />
-          </label>
-          <div className="row">
-            <label className="field">
-              <span>Company</span>
-              <input value={f.company} onChange={set("company")} autoComplete="organization" />
-            </label>
-            <label className="field">
-              <span>ZIP or city</span>
-              <input value={f.location} onChange={set("location")} autoComplete="postal-code" />
-            </label>
-          </div>
-          <fieldset className="chips">
-            <legend>I&rsquo;m a</legend>
-            {CUSTOMER_TYPES.map((t) => chip("customer_type", t, CUSTOMER_SHORT[t], true))}
-          </fieldset>
-        </div>
-      ) : (
-        <button type="button" className="more-toggle" onClick={() => setMore(true)}>
-          + Add company, location &amp; products
-        </button>
-      )}
+      <label className="field zip">
+        <span>ZIP code</span>
+        <input value={zip} onChange={(e) => setZip(e.target.value)} autoComplete="postal-code" />
+      </label>
+      <label className="field">
+        <span>
+          Anything else? <em>optional</em>
+        </span>
+        <textarea
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          rows={2}
+          placeholder="Length of edging, timeline, questions…"
+        />
+        {spec.products_of_interest && <span className="hint">We&rsquo;ll include: {spec.products_of_interest}</span>}
+      </label>
 
       {/* Hidden from people; bots that fill every field get dropped. */}
       <input className="trap" tabIndex={-1} autoComplete="off" value={trap} onChange={(e) => setTrap(e.target.value)} aria-hidden="true" name="website" />

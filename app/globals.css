@@ -96,28 +96,30 @@ body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; 
 .lead-head { display: flex; flex-direction: column; gap: 2px; }
 .lead-title { font-weight: 650; color: var(--ink); font-size: 16px; letter-spacing: -.01em; }
 .lead-sub { color: var(--muted); font-size: 13px; }
+.lead-title-row { display: flex; align-items: baseline; gap: 10px; }
+.lead-card .link-btn { font: inherit; font-size: 12px; color: var(--brand); background: none; border: 0; padding: 0; cursor: pointer; font-weight: 550; }
+.lead-card .link-btn:hover { text-decoration: underline; }
+.lead-card .link-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.lead-card .field > span:first-child em { font-style: normal; font-weight: 400; color: var(--muted); }
+.lead-card .field.zip { max-width: 160px; }
+.lead-card .field .hint { margin: 0; }
 .lead-card .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1; }
-.lead-card .field > span:first-child, .lead-card legend { color: var(--ink); font-size: 12px; font-weight: 550; }
+.lead-card .field > span:first-child { color: var(--ink); font-size: 12px; font-weight: 550; }
 .lead-card input, .lead-card textarea { font: inherit; font-size: 14px; padding: 10px 12px; border: 1px solid transparent; border-radius: 10px; background: #f2f4f2; color: var(--ink); width: 100%; transition: background .15s, border-color .15s, box-shadow .15s; }
 .lead-card input::placeholder, .lead-card textarea::placeholder { color: #9aa39d; }
 .lead-card input:hover, .lead-card textarea:hover { background: #edf0ed; }
 .lead-card input:focus, .lead-card textarea:focus { outline: none; background: #fff; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(31, 81, 48, .12); }
-.lead-card textarea { resize: vertical; min-height: 76px; }
+.lead-card textarea { resize: vertical; min-height: 60px; }
 .lead-card [aria-invalid="true"] { border-color: #d92d20; background: #fff; }
 .lead-card .row { display: flex; gap: 10px; }
 .lead-card .chips { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-.lead-card .chips legend { padding: 0; margin-bottom: 7px; float: left; width: 100%; }
 .lead-card .chip { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
 .lead-card .chip:hover { border-color: #c5cdc8; background: #f7f9f7; }
 .lead-card .chip.on { background: var(--brand); border-color: var(--brand); color: #fff; }
-.lead-card .chip:focus-visible, .lead-card .more-toggle:focus-visible, .lead-card .send-lead:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
-.lead-card .more { display: flex; flex-direction: column; gap: 14px; padding-top: 2px; }
-.lead-card .more-toggle { align-self: flex-start; font: inherit; font-size: 13px; color: var(--brand); background: none; border: 0; padding: 0; cursor: pointer; font-weight: 550; }
-.lead-card .more-toggle:hover { text-decoration: underline; }
+.lead-card .chip:focus-visible, .lead-card .send-lead:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .lead-card .hint { margin: -8px 0 0; font-size: 12px; color: var(--muted); }
 .lead-card .hint.center { margin: -4px 0 0; text-align: center; font-size: 11px; }
 .lead-card .field-error, .lead-card .form-error { color: #d92d20; font-size: 12px; margin: 0; }
-.lead-card > .field-error { margin-top: -8px; }
 .lead-card .send-lead { background: var(--brand); color: #fff; border: 0; border-radius: 999px; padding: 12px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .15s, transform .05s; }
 .lead-card .send-lead:hover:not(:disabled) { background: var(--brand-dark); }
 .lead-card .send-lead:active:not(:disabled) { transform: translateY(1px); }
