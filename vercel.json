@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "analyze-conversations": {
+      "schedule": "*/30 * * * *",
+      "path": "/api/analyze",
+      "requestMethod": "POST"
+    }
+  }
+}

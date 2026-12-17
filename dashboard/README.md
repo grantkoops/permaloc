@@ -24,7 +24,7 @@ On every chat turn the chatbot (`../lib/analytics.ts`) upserts one row per conve
 | Session | A random ID per conversation. "Start over" in the chat begins a new session. |
 | Page | The page the chat was opened on (origin and path only; query strings are dropped). |
 | Products, application, recommendation, lead, rep lookup | Taken directly from the chatbot's tool calls, plus product names mentioned in the conversation. |
-| Conclusion, topics, visitor type, sentiment, summary | Claude reads the conversation after each turn and labels it (`ANALYTICS_CLASSIFY`). If that is off or fails, the conclusion falls back to simple rules. |
+| Conclusion, topics, visitor type, sentiment, summary | Claude reads each new or updated conversation every 30 minutes and labels it (`ANALYTICS_CLASSIFY`); **Refresh analysis** in the dashboard runs it right away. If that is off or fails, the conclusion falls back to simple rules. |
 | Transcript | The conversation text, for the session detail page (`ANALYTICS_STORE_TRANSCRIPTS=off` to disable). Transcripts can include the names, emails and phone numbers visitors type in for leads. |
 
 Recording happens after the reply has finished streaming, so it never slows the chat down, and a database error never breaks it.
@@ -68,4 +68,4 @@ Open http://localhost:3001. Remove the demo data with `DATABASE_URL=postgres://â
 
 ## Cost
 
-AI labeling makes one extra Claude call per chat turn, at low effort, reading the conversation so far. To lower the cost, set `ANALYTICS_MODEL=claude-haiku-5-5` on the chatbot project, or `ANALYTICS_CLASSIFY=off` to rely on rules only (you lose topics, visitor type, sentiment and summaries).
+AI labeling makes one Claude call per new or updated conversation every 30 minutes (Vercel schedule `analyze-conversations` in `vercel.json`, calling `/api/analyze`), at low effort. The dashboard's **Refresh analysis** button needs `CHATBOT_URL` and the same `CRON_SECRET` as the chatbot. To lower the cost, set `ANALYTICS_MODEL=claude-haiku-5-5` on the chatbot project, or `ANALYTICS_CLASSIFY=off` to rely on rules only (you lose topics, visitor type, sentiment and summaries).

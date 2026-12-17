@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { href, type Filters } from "@/lib/filters";
 import { LEAF_PATH } from "@/lib/leafPath";
+import RefreshAnalysis from "./RefreshAnalysis";
 
 export type Tab = "overview" | "locations" | "products" | "conversations" | "sessions";
 const TABS: [Tab, string, string][] = [
@@ -32,6 +33,7 @@ export default function Shell({ active, exportHref, filters, children }: { activ
           ))}
         </nav>
         <div className="top-actions">
+          <RefreshAnalysis />
           {exportHref && <a className="btn" href={exportHref}>Export CSV</a>}
           <form action="/api/logout" method="post">
             <button className="btn ghost" type="submit">Sign out</button>

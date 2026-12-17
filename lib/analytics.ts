@@ -289,20 +289,55 @@ export async function recordTurn(input: RecordInput) {
 
     await sql`update chat_sessions set outcome = ${ruleOutcome(row)} where id = ${input.sessionId}`;
 
-    if (process.env.ANALYTICS_CLASSIFY !== "off") {
-      const convo = [...input.messages, ...(s.assistantText ? [{ role: "assistant", content: s.assistantText }] : [])];
-      const c = await classify(convo, row);
-      if (c) {
-        await sql`
-          update chat_sessions set conclusion = ${c.conclusion}, topics = ${c.topics}, customer_type = ${c.customer_type},
-            sentiment = ${c.sentiment}, summary = ${c.summary},
-            products = array(select distinct unnest(products || ${c.products}::text[])), classified_at = now()
-          where id = ${input.sessionId}`;
-      }
-    }
+    // The AI analysis (topics, conclusion, summary...) runs on a schedule, not per message: see analyzePending.
   } catch (e) {
     console.error("[analytics] record failed", (e as Error).message);
   }
+}
+
+/**
+ * AI analysis for conversations that are new or have new messages since their last analysis.
+ * Runs every 30 minutes (vercel.json schedule -> /api/analyze) and from the dashboard's
+ * "Refresh analysis" button. Stops early when the time budget runs out; the rest wait for the next run.
+ */
+export async function analyzePending({ limit = 200, budgetMs = 240_000, concurrency = 4 } = {}) {
+  const sql = db();
+  if (!sql || process.env.ANALYTICS_CLASSIFY === "off") return { analyzed: 0, failed: 0, remaining: 0, configured: false };
+  const q: Sql = sql;
+  const started = Date.now();
+  await schemaReady;
+  const pendingWhere = sql`transcript is not null and user_messages > 0 and (classified_at is null or classified_at < last_message_at)`;
+  const rows = await sql<
+    { id: string; transcript: { role: string; content: string }[]; last_message_at: Date; lead_submitted: boolean; recommended_product: string | null; transferred_to_specialist: boolean; rep_lookup_region: string | null }[]
+  >`
+    select id, transcript, last_message_at, lead_submitted, recommended_product, transferred_to_specialist, rep_lookup_region
+    from chat_sessions where ${pendingWhere}
+    order by last_message_at desc limit ${limit}`;
+
+  let analyzed = 0;
+  let failed = 0;
+  let next = 0;
+  async function worker() {
+    while (next < rows.length && Date.now() - started < budgetMs) {
+      const r = rows[next++];
+      const c = await classify(r.transcript, r);
+      if (!c) {
+        failed++;
+        continue;
+      }
+      // classified_at = the last message it covered, so a message that arrives mid-analysis is picked up next run.
+      await q`
+        update chat_sessions set conclusion = ${c.conclusion}, topics = ${c.topics}, customer_type = ${c.customer_type},
+          sentiment = ${c.sentiment}, summary = ${c.summary},
+          products = array(select distinct unnest(products || ${c.products}::text[])),
+          classified_at = ${r.last_message_at}
+        where id = ${r.id}`;
+      analyzed++;
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(concurrency, rows.length) }, worker));
+  const [{ n }] = await sql<{ n: number }[]>`select count(*)::int as n from chat_sessions where ${pendingWhere}`;
+  return { analyzed, failed, remaining: n, configured: true };
 }
 
 /** Record a lead sent from the chat window's contact form (no chat turn involved). */
