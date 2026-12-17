@@ -1,56 +1,80 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { REQUEST_LABELS, REQUEST_TYPES, type FormSpec, type RequestType } from "@/lib/leadForm";
 import { analyticsMeta } from "./meta";
 
-// The form's title for each request; the visitor can switch it with "change".
-const REQUEST_TITLES: Record<RequestType, string> = {
-  quote: "Get a quote",
-  samples: "Request samples",
-  rep_contact: "Talk to a sales rep",
-  spec_help: "Get help with specs",
-  dealer_inquiry: "Become a dealer",
-  other: "Contact Permaloc sales",
-};
+// Pill labels, one per request type.
 const REQUEST_SHORT: Record<RequestType, string> = {
   quote: "Quote",
   samples: "Samples",
-  rep_contact: "Sales rep",
-  spec_help: "Spec help",
-  dealer_inquiry: "Become a dealer",
-  other: "Other",
+  rep_contact: "Sales Rep",
+  spec_help: "Spec Help",
+  where_to_buy: "Where to Buy",
+  dealer_inquiry: "Become a Dealer",
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-/** One "Email or phone" box: anything with an @ is an email, otherwise a phone number. */
-function splitContact(v: string): { email?: string; phone?: string } {
-  const t = v.trim();
-  if (!t) return {};
-  return t.includes("@") ? { email: t } : { phone: t };
-}
+type ChatLine = { role: "user" | "assistant"; content: string };
 
-// Contact form shown inside the chat: name, email or phone, ZIP, and an optional note.
-// What the chat already learned (products, company, visitor type) is sent along without asking again.
-export default function ContactForm({ spec, sent, onSent }: { spec: FormSpec; sent: boolean; onSent: (name: string) => void }) {
-  const [requestType, setRequestType] = useState<RequestType>(spec.request_type ?? "quote");
-  const [changing, setChanging] = useState(false);
+// Contact form shown inside the chat. Project details are written from the conversation
+// (by the assistant, or by /api/summary when the form is opened from a button) and stay editable.
+export default function ContactForm({
+  spec,
+  sent,
+  onSent,
+  history = [],
+}: {
+  spec: FormSpec;
+  sent: boolean;
+  onSent: (name: string) => void;
+  history?: ChatLine[];
+}) {
+  const [requestType, setRequestType] = useState<RequestType>(
+    (REQUEST_TYPES as readonly string[]).includes(spec.request_type) ? spec.request_type : "rep_contact",
+  );
   const [name, setName] = useState(spec.name ?? "");
-  const [contact, setContact] = useState(spec.email || spec.phone || "");
+  const [company, setCompany] = useState(spec.company ?? "");
+  const [email, setEmail] = useState(spec.email ?? "");
+  const [phone, setPhone] = useState(spec.phone ?? "");
   const [zip, setZip] = useState(spec.location ?? "");
-  const [note, setNote] = useState(spec.project_details ?? "");
+  const [details, setDetails] = useState(spec.project_details ?? "");
+  const [autoFilled, setAutoFilled] = useState(Boolean(spec.project_details));
+  const [summarizing, setSummarizing] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<"idle" | "sending" | "error">("idle");
   const [message, setMessage] = useState("");
   const [trap, setTrap] = useState("");
+  const asked = useRef(false);
+
+  // Opened from a button: ask for a short summary of the chat to start the project details.
+  useEffect(() => {
+    if (sent || asked.current || spec.project_details || !history.some((m) => m.role === "user")) return;
+    asked.current = true;
+    setSummarizing(true);
+    fetch("/api/summary", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: history }),
+    })
+      .then((r) => r.json())
+      .then((d: { summary?: string }) => {
+        const summary = (d.summary ?? "").trim();
+        if (!summary) return;
+        setDetails((cur) => (cur.trim() ? `${summary}\n\n${cur.trim()}` : summary));
+        setAutoFilled(true);
+      })
+      .catch(() => {})
+      .finally(() => setSummarizing(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (sent) {
-    const c = splitContact(contact);
     return (
       <div className="lead-card sent" role="status">
         <strong>Request sent</strong>
-        <span>{REQUEST_LABELS[requestType]} · {name}{c.email ? ` · ${c.email}` : c.phone ? ` · ${c.phone}` : ""}</span>
+        <span>{REQUEST_LABELS[requestType]} · {name} · {email}</span>
       </div>
     );
   }
@@ -58,18 +82,16 @@ export default function ContactForm({ spec, sent, onSent }: { spec: FormSpec; se
   function validate() {
     const e: Record<string, string> = {};
     if (!name.trim()) e.name = "Please enter your name.";
-    const c = splitContact(contact);
-    if (!c.email && !c.phone) e.contact = "Please enter an email or phone number.";
-    else if (c.email && !EMAIL_RE.test(c.email)) e.contact = "That email doesn't look right.";
-    else if (c.phone && !/\d/.test(c.phone)) e.contact = "Please enter a valid email or phone number.";
-    else if (c.phone && c.phone.replace(/\D/g, "").length < 7) e.contact = "That phone number looks too short.";
+    if (!email.trim()) e.email = "Please enter your email address.";
+    else if (!EMAIL_RE.test(email.trim())) e.email = "That email doesn't look right.";
+    if (phone.trim() && phone.replace(/\D/g, "").length < 7) e.phone = "That phone number looks too short.";
     setErrors(e);
     return !Object.values(e).some(Boolean);
   }
 
   async function submit(ev: React.FormEvent) {
     ev.preventDefault();
-    if (status === "sending" || !validate()) return;
+    if (status === "sending" || summarizing || !validate()) return;
     setStatus("sending");
     setMessage("");
     try {
@@ -79,12 +101,13 @@ export default function ContactForm({ spec, sent, onSent }: { spec: FormSpec; se
         body: JSON.stringify({
           request_type: requestType,
           name: name.trim(),
-          ...splitContact(contact),
+          company: company.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
           location: zip.trim(),
-          project_details: note.trim(),
+          project_details: details.trim(),
           // Known from the chat; not asked again.
           products_of_interest: spec.products_of_interest ?? "",
-          company: spec.company ?? "",
           customer_type: spec.customer_type ?? "",
           website: trap,
           ...analyticsMeta(),
@@ -92,10 +115,7 @@ export default function ContactForm({ spec, sent, onSent }: { spec: FormSpec; se
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        if (data.fields) {
-          const { email, phone, ...rest } = data.fields as Record<string, string>;
-          setErrors({ ...rest, contact: email || phone || "" });
-        }
+        if (data.fields) setErrors(data.fields);
         throw new Error(data.error || "Something went wrong. Please try again.");
       }
       onSent(name.trim());
@@ -107,85 +127,80 @@ export default function ContactForm({ spec, sent, onSent }: { spec: FormSpec; se
     setStatus("idle");
   }
 
-  const clear = (k: string) => errors[k] && setErrors({ ...errors, [k]: "" });
+  const field = (setter: (v: string) => void, key?: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    setter(e.target.value);
+    if (key && errors[key]) setErrors({ ...errors, [key]: "" });
+  };
   const err = (k: string) => (errors[k] ? <span className="field-error">{errors[k]}</span> : null);
+  const optional = <em>optional</em>;
 
   return (
     <form className="lead-card" onSubmit={submit} noValidate aria-label="Contact Permaloc's sales team">
       <div className="lead-head">
-        <div className="lead-title-row">
-          <div className="lead-title">{REQUEST_TITLES[requestType]}</div>
-          {!changing && (
-            <button type="button" className="link-btn" onClick={() => setChanging(true)}>
-              change
-            </button>
-          )}
-        </div>
+        <div className="lead-title">Contact Permaloc Sales</div>
         <div className="lead-sub">A Permaloc specialist will follow up.</div>
       </div>
 
-      {changing && (
-        <div className="chips" role="group" aria-label="What can we help with?">
+      <div className="field">
+        <span id="help-with">What Can We Help With?</span>
+        <div className="chips" role="group" aria-labelledby="help-with">
           {REQUEST_TYPES.map((t) => (
             <button
               key={t}
               type="button"
               className={`chip${t === requestType ? " on" : ""}`}
               aria-pressed={t === requestType}
-              onClick={() => {
-                setRequestType(t);
-                setChanging(false);
-              }}
+              onClick={() => setRequestType(t)}
             >
               {REQUEST_SHORT[t]}
             </button>
           ))}
         </div>
-      )}
+      </div>
 
       <label className="field">
         <span>Name</span>
-        <input
-          value={name}
-          onChange={(e) => (setName(e.target.value), clear("name"))}
-          autoComplete="name"
-          aria-invalid={!!errors.name}
-        />
+        <input value={name} onChange={field(setName, "name")} autoComplete="name" aria-invalid={!!errors.name} />
         {err("name")}
       </label>
       <label className="field">
-        <span>Email or phone</span>
-        <input
-          value={contact}
-          onChange={(e) => (setContact(e.target.value), clear("contact"))}
-          autoComplete="email"
-          inputMode="email"
-          aria-invalid={!!errors.contact}
-        />
-        {err("contact")}
-      </label>
-      <label className="field zip">
-        <span>ZIP code</span>
-        <input value={zip} onChange={(e) => setZip(e.target.value)} autoComplete="postal-code" />
+        <span>Company {optional}</span>
+        <input value={company} onChange={field(setCompany)} autoComplete="organization" />
       </label>
       <label className="field">
-        <span>
-          Anything else? <em>optional</em>
-        </span>
+        <span>Email</span>
+        <input type="email" value={email} onChange={field(setEmail, "email")} autoComplete="email" aria-invalid={!!errors.email} />
+        {err("email")}
+      </label>
+      <div className="row">
+        <label className="field">
+          <span>Phone {optional}</span>
+          <input type="tel" value={phone} onChange={field(setPhone, "phone")} autoComplete="tel" aria-invalid={!!errors.phone} />
+          {err("phone")}
+        </label>
+        <label className="field">
+          <span>ZIP Code {optional}</span>
+          <input value={zip} onChange={field(setZip)} autoComplete="postal-code" />
+        </label>
+      </div>
+      <label className="field">
+        <span>Project Details</span>
         <textarea
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          rows={2}
-          placeholder="Length of edging, timeline, questions…"
+          value={details}
+          onChange={field(setDetails)}
+          rows={4}
+          readOnly={summarizing}
+          aria-busy={summarizing}
+          placeholder={summarizing ? "Summarizing your chat…" : "Length of edging, application, timeline…"}
         />
-        {spec.products_of_interest && <span className="hint">We&rsquo;ll include: {spec.products_of_interest}</span>}
+        {autoFilled && !summarizing && <span className="hint">Written from your chat. Edit it or add anything else.</span>}
       </label>
 
       {/* Hidden from people; bots that fill every field get dropped. */}
       <input className="trap" tabIndex={-1} autoComplete="off" value={trap} onChange={(e) => setTrap(e.target.value)} aria-hidden="true" name="website" />
       {message && <p className="form-error" role="alert">{message}</p>}
-      <button type="submit" className="send-lead" disabled={status === "sending"}>
-        {status === "sending" ? "Sending…" : "Send request"}
+      <button type="submit" className="send-lead" disabled={status === "sending" || summarizing}>
+        {status === "sending" ? "Sending…" : summarizing ? "Summarizing…" : "Send Request"}
       </button>
       <p className="hint center">We only use your details to follow up on this request.</p>
     </form>

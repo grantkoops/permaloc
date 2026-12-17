@@ -101,7 +101,6 @@ body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; 
 .lead-card .link-btn:hover { text-decoration: underline; }
 .lead-card .link-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .lead-card .field > span:first-child em { font-style: normal; font-weight: 400; color: var(--muted); }
-.lead-card .field.zip { max-width: 160px; }
 .lead-card .field .hint { margin: 0; }
 .lead-card .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; flex: 1; }
 .lead-card .field > span:first-child { color: var(--ink); font-size: 12px; font-weight: 550; }
@@ -109,10 +108,11 @@ body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; 
 .lead-card input::placeholder, .lead-card textarea::placeholder { color: #9aa39d; }
 .lead-card input:hover, .lead-card textarea:hover { background: #edf0ed; }
 .lead-card input:focus, .lead-card textarea:focus { outline: none; background: #fff; border-color: var(--brand); box-shadow: 0 0 0 3px rgba(31, 81, 48, .12); }
-.lead-card textarea { resize: vertical; min-height: 60px; }
+.lead-card textarea { resize: vertical; min-height: 92px; }
+.lead-card textarea[aria-busy="true"] { color: var(--muted); }
 .lead-card [aria-invalid="true"] { border-color: #d92d20; background: #fff; }
 .lead-card .row { display: flex; gap: 10px; }
-.lead-card .chips { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.lead-card .chips { border: 0; margin: 2px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .lead-card .chip { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
 .lead-card .chip:hover { border-color: #c5cdc8; background: #f7f9f7; }
 .lead-card .chip.on { background: var(--brand); border-color: var(--brand); color: #fff; }

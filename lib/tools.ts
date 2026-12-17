@@ -107,7 +107,8 @@ export function buildTools(): BetaTool[] {
         "Show a short contact form in the chat window so the visitor can send their details to the Permaloc sales team. " +
         "This is the default way to collect a lead: use it when the visitor wants a quote, samples, pricing, a rep to contact them, " +
         "help from a product specialist, or to become a dealer, and they agree to share their details. " +
-        "Pre-fill only what the visitor has actually told you; summarize their project (product, size, finish, quantity, timeline) in project_details. " +
+        "Pre-fill only what the visitor has actually told you. In project_details, write a 2-3 sentence summary of their project from the conversation " +
+        "(application, product, size, finish, quantity, location, timeline), in plain language, without names or contact details. " +
         "Never invent contact details.",
       input_schema: {
         type: "object",
@@ -120,7 +121,7 @@ export function buildTools(): BetaTool[] {
           customer_type: { type: "string", enum: [...CUSTOMER_TYPES] },
           location: { type: "string", description: "City/state or ZIP the visitor gave." },
           products_of_interest: { type: "string", description: "e.g. 'CleanLine 1/8\" x 4\" Black DuraFlex, 16 ft'" },
-          project_details: { type: "string", description: "Short summary of the project from the conversation: application, quantities, timeline." },
+          project_details: { type: "string", description: "2-3 sentence summary of the project from the conversation: application, product, quantities, timeline." },
         },
         required: ["request_type"],
         additionalProperties: false,
@@ -131,7 +132,7 @@ export function buildTools(): BetaTool[] {
       description:
         "Send a visitor's contact details and project request to the Permaloc sales team. " +
         "Prefer show_contact_form; use this only when the visitor would rather type their details in the chat. " +
-        "Only call this after the visitor has given at least their name and email (or phone) AND agreed to be contacted. " +
+        "Only call this after the visitor has given at least their name and email address AND agreed to be contacted. " +
         "Never invent or guess any field.",
       input_schema: {
         type: "object",
@@ -146,7 +147,7 @@ export function buildTools(): BetaTool[] {
           products_of_interest: { type: "string" },
           project_details: { type: "string", description: "Quantities, timeline and anything else the visitor shared." },
         },
-        required: ["name", "request_type", "project_details"],
+        required: ["name", "email", "request_type", "project_details"],
         additionalProperties: false,
       },
     },
@@ -349,6 +350,7 @@ const REQUEST_EMAIL_LABELS: Record<string, string> = {
   samples: "Sample request",
   rep_contact: "Sales rep contact",
   spec_help: "Spec or design help",
+  where_to_buy: "Where to buy",
   dealer_inquiry: "Dealer inquiry",
   other: "General inquiry",
 };
@@ -389,8 +391,8 @@ function leadEmailText(record: Record<string, unknown>, sessionUrl: string | nul
 
 export async function submitLead(raw: unknown, ctx: { sessionId?: string } = {}) {
   const lead = LeadInput.parse(raw);
-  if (!lead.email && !lead.phone) {
-    return { error: "Need an email or phone number before submitting. Ask the visitor for one." };
+  if (!lead.email) {
+    return { error: "Need the visitor's email address before submitting. Ask them for it." };
   }
   const record = { ...lead, submitted_at: new Date().toISOString(), source: "website-chatbot" };
   // Always visible in Vercel logs, so no lead is lost even with no delivery channel set up.

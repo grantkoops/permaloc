@@ -36,6 +36,7 @@ export const REQUEST_LABELS: Record<string, string> = {
   samples: "Samples",
   rep_contact: "Rep contact",
   spec_help: "Spec help",
+  where_to_buy: "Where to buy",
   dealer_inquiry: "Dealer inquiry",
   other: "Other",
 };

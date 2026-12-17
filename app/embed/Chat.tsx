@@ -257,6 +257,7 @@ export default function Chat({ embedded }: { embedded: boolean }) {
                   spec={m.form}
                   sent={!!m.form.sent}
                   onSent={(name) => formSent(i, name)}
+                  history={messages.slice(0, i).map(({ role, content }) => ({ role, content }))}
                 />
               )}
             </div>

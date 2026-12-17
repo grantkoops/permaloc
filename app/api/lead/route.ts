@@ -35,16 +35,16 @@ export async function POST(req: Request) {
   const phone = str(body.phone, 50);
   const errors: Record<string, string> = {};
   if (!name) errors.name = "Please enter your name.";
-  if (!email && !phone) errors.email = "Please enter an email or phone number.";
-  if (email && !EMAIL_RE.test(email)) errors.email = "That email doesn't look right.";
+  if (!email) errors.email = "Please enter your email address.";
+  else if (!EMAIL_RE.test(email)) errors.email = "That email doesn't look right.";
   if (phone && phone.replace(/\D/g, "").length < 7) errors.phone = "That phone number looks too short.";
   if (Object.keys(errors).length) return Response.json({ error: "Please check the form.", fields: errors }, { status: 400 });
 
-  const requestType = (REQUEST_TYPES as readonly string[]).includes(str(body.request_type, 40)) ? str(body.request_type, 40) : "other";
+  const requestType = (REQUEST_TYPES as readonly string[]).includes(str(body.request_type, 40)) ? str(body.request_type, 40) : "rep_contact";
   const customerType = (CUSTOMER_TYPES as readonly string[]).includes(str(body.customer_type, 40)) ? str(body.customer_type, 40) : undefined;
   const lead = LeadInput.parse({
     name,
-    email: email || undefined,
+    email,
     phone: phone || undefined,
     company: str(body.company, 200) || undefined,
     customer_type: customerType,
