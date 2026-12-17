@@ -4,7 +4,7 @@ import { loadKnowledge } from "./knowledge";
 import { applicationTypes, findExamplePath, walkDecisionTree } from "./decisionTree";
 import type { DiagramSpec } from "./diagramTypes";
 import { catalogLines, catalogPartCount, jointWaste, lookupCatalog } from "./catalog";
-import { CUSTOMER_TYPES, REQUEST_TYPES, type FormSpec } from "./leadForm";
+import { CUSTOMER_LABELS, CUSTOMER_TYPES, REQUEST_TYPES, type FormSpec } from "./leadForm";
 
 type BetaTool = Anthropic.Beta.BetaToolUnion;
 
@@ -343,12 +343,25 @@ const LEAD_FIELD_LABELS: [string, string][] = [
   ["submitted_at", "Submitted"],
 ];
 
+// How each request type reads in the lead email's subject and body.
+const REQUEST_EMAIL_LABELS: Record<string, string> = {
+  quote: "Quote request",
+  samples: "Sample request",
+  rep_contact: "Sales rep contact",
+  spec_help: "Spec or design help",
+  dealer_inquiry: "Dealer inquiry",
+  other: "General inquiry",
+};
+const requestLabel = (v: unknown) => REQUEST_EMAIL_LABELS[String(v)] ?? String(v).replace(/_/g, " ");
+
 const fieldText = (k: string, v: unknown) =>
   k === "submitted_at"
     ? new Date(String(v)).toLocaleString("en-US", { timeZone: "America/Detroit", dateStyle: "medium", timeStyle: "short" }) + " ET"
-    : k === "request_type" || k === "customer_type"
-      ? String(v).replace(/_/g, " ")
-      : String(v);
+    : k === "request_type"
+      ? requestLabel(v)
+      : k === "customer_type"
+        ? ((CUSTOMER_LABELS as Record<string, string>)[String(v)] ?? String(v).replace(/_/g, " "))
+        : String(v);
 
 /** Lead email body: the visitor's details, plus a link to the full conversation in the dashboard. */
 function leadEmailHtml(record: Record<string, unknown>, sessionUrl: string | null) {
@@ -410,7 +423,7 @@ export async function submitLead(raw: unknown, ctx: { sessionId?: string } = {})
           from: process.env.LEAD_FROM_EMAIL || "Permaloc Chatbot <onboarding@resend.dev>",
           to: process.env.LEAD_TO_EMAIL.split(",").map((s) => s.trim()),
           reply_to: lead.email || undefined,
-          subject: `New website lead: ${lead.name}${lead.company ? ` (${lead.company})` : ""} - ${lead.request_type.replace(/_/g, " ")}`,
+          subject: `New website lead: ${lead.name}${lead.company ? ` (${lead.company})` : ""} - ${requestLabel(lead.request_type)}`,
           html: leadEmailHtml(record, sessionUrl),
           text: leadEmailText(record, sessionUrl),
         }),
