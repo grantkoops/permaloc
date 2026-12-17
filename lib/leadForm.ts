@@ -1,6 +1,6 @@
 // Shared between the server (tools, /api/lead) and the chat window's contact form.
 
-export const REQUEST_TYPES = ["quote", "samples", "rep_contact", "spec_help", "where_to_buy", "dealer_inquiry"] as const;
+export const REQUEST_TYPES = ["quote", "where_to_buy", "spec_help", "dealer_inquiry", "rep_contact", "samples"] as const;
 export type RequestType = (typeof REQUEST_TYPES)[number];
 
 export const CUSTOMER_TYPES = ["contractor", "landscape_architect", "distributor", "homeowner", "other"] as const;
