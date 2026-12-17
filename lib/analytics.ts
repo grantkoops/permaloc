@@ -308,9 +308,9 @@ export async function analyzePending({ limit = 200, budgetMs = 240_000, concurre
   await schemaReady;
   const pendingWhere = sql`transcript is not null and user_messages > 0 and (classified_at is null or classified_at < last_message_at)`;
   const rows = await sql<
-    { id: string; transcript: { role: string; content: string }[]; last_message_at: Date; lead_submitted: boolean; recommended_product: string | null; transferred_to_specialist: boolean; rep_lookup_region: string | null }[]
+    { id: string; transcript: { role: string; content: string }[]; last_message_at: string; lead_submitted: boolean; recommended_product: string | null; transferred_to_specialist: boolean; rep_lookup_region: string | null }[]
   >`
-    select id, transcript, last_message_at, lead_submitted, recommended_product, transferred_to_specialist, rep_lookup_region
+    select id, transcript, last_message_at::text as last_message_at, lead_submitted, recommended_product, transferred_to_specialist, rep_lookup_region
     from chat_sessions where ${pendingWhere}
     order by last_message_at desc limit ${limit}`;
 
@@ -325,12 +325,13 @@ export async function analyzePending({ limit = 200, budgetMs = 240_000, concurre
         failed++;
         continue;
       }
-      // classified_at = the last message it covered, so a message that arrives mid-analysis is picked up next run.
+      // Mark it analyzed only if no message arrived while it was being analyzed (else it's picked up next run).
+      // Compared in SQL as text: a JS Date drops the microseconds and would leave the row looking out of date forever.
       await q`
         update chat_sessions set conclusion = ${c.conclusion}, topics = ${c.topics}, customer_type = ${c.customer_type},
           sentiment = ${c.sentiment}, summary = ${c.summary},
           products = array(select distinct unnest(products || ${c.products}::text[])),
-          classified_at = ${r.last_message_at}
+          classified_at = case when last_message_at::text = ${r.last_message_at} then last_message_at else classified_at end
         where id = ${r.id}`;
       analyzed++;
     }
