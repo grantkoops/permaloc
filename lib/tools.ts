@@ -105,7 +105,7 @@ export function buildTools(): BetaTool[] {
       name: "show_contact_form",
       description:
         "Show a short contact form in the chat window so the visitor can send their details to the Permaloc sales team. " +
-        "This is the default way to collect a lead: use it when the visitor wants a quote, samples, pricing, a rep to contact them, " +
+        "This is the default way to collect a lead: use it when the visitor wants a quote (including sample requests), pricing, a rep to contact them, " +
         "help from a product specialist, or to become a dealer, and they agree to share their details. " +
         "Pre-fill only what the visitor has actually told you. In project_details, write a 2-3 sentence summary of their project from the conversation " +
         "(application, product, size, finish, quantity, location, timeline), in plain language, without names or contact details. " +

@@ -173,9 +173,7 @@ export default function Chat({ embedded }: { embedded: boolean }) {
     const intro =
       request_type === "quote"
         ? "Happy to get you a quote. Add your details below and Permaloc's sales team will follow up."
-        : request_type === "samples"
-          ? "Sure. Tell us where to send samples and what you're working on, and the sales team will follow up."
-          : "Glad to connect you with Permaloc's sales team. Add your details below and they'll be in touch.";
+        : "Glad to connect you with Permaloc's sales team. Add your details below and they'll be in touch.";
     const summary = projectSummary(messages);
     setMessages((m) => [...m, { role: "assistant", content: intro, form: { request_type, ...summary } }]);
   }

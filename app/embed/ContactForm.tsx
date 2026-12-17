@@ -7,7 +7,6 @@ import { analyticsMeta } from "./meta";
 // Pill labels, one per request type.
 const REQUEST_SHORT: Record<RequestType, string> = {
   quote: "Quote",
-  samples: "Samples",
   rep_contact: "Sales Rep",
   spec_help: "Spec Help",
   where_to_buy: "Where to Buy",

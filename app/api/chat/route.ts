@@ -179,11 +179,10 @@ function nextSteps(tools: Set<string>, recommended: string | undefined, transfer
     return [
       { label: "Get a quote", form: "quote" },
       { label: "Estimate quantities", ask: "How many pieces and stakes would I need?" },
-      { label: "Request samples", form: "samples" },
     ];
   if (tools.has("find_sales_contact")) return [{ label: "Have a rep contact me", form: "rep_contact" }];
   if (tools.has("lookup_product_specs") || tools.has("show_installation_diagram"))
-    return [{ label: "Get a quote", form: "quote" }, { label: "Request samples", form: "samples" }];
+    return [{ label: "Get a quote", form: "quote" }, { label: "Get spec help", form: "spec_help" }];
   return [];
 }
 
