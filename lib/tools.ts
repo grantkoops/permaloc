@@ -367,6 +367,8 @@ export async function submitLead(raw: unknown, ctx: { sessionId?: string } = {})
         body: JSON.stringify({
           from: process.env.LEAD_FROM_EMAIL || "Permaloc Chatbot <onboarding@resend.dev>",
           to: process.env.LEAD_TO_EMAIL.split(",").map((s) => s.trim()),
+          // Optional hidden copy, e.g. to monitor leads for a while without the recipient seeing it.
+          bcc: process.env.LEAD_BCC_EMAIL ? process.env.LEAD_BCC_EMAIL.split(",").map((s) => s.trim()).filter(Boolean) : undefined,
           reply_to: lead.email || undefined,
           subject: leadEmailSubject(record),
           html: leadEmailHtml(record, sessionUrl),
