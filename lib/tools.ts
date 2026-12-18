@@ -4,7 +4,8 @@ import { loadKnowledge } from "./knowledge";
 import { applicationTypes, findExamplePath, walkDecisionTree } from "./decisionTree";
 import type { DiagramSpec } from "./diagramTypes";
 import { catalogLines, catalogPartCount, jointWaste, lookupCatalog } from "./catalog";
-import { CUSTOMER_LABELS, CUSTOMER_TYPES, REQUEST_TYPES, type FormSpec } from "./leadForm";
+import { CUSTOMER_TYPES, REQUEST_TYPES, type FormSpec } from "./leadForm";
+import { leadEmailHtml, leadEmailSubject, leadEmailText } from "./leadEmail";
 
 type BetaTool = Anthropic.Beta.BetaToolUnion;
 
@@ -331,64 +332,6 @@ function findSalesContact(raw: unknown) {
   };
 }
 
-const LEAD_FIELD_LABELS: [string, string][] = [
-  ["name", "Name"],
-  ["email", "Email"],
-  ["phone", "Phone"],
-  ["company", "Company"],
-  ["customer_type", "Visitor type"],
-  ["location", "Location"],
-  ["request_type", "Request"],
-  ["products_of_interest", "Products"],
-  ["project_details", "Project details"],
-  ["submitted_at", "Submitted"],
-];
-
-// How each request type reads in the lead email's subject and body.
-const REQUEST_EMAIL_LABELS: Record<string, string> = {
-  quote: "Quote request",
-  samples: "Sample request",
-  rep_contact: "Sales rep contact",
-  spec_help: "Spec or design help",
-  where_to_buy: "Where to buy",
-  dealer_inquiry: "Dealer inquiry",
-  other: "General inquiry",
-};
-const requestLabel = (v: unknown) => REQUEST_EMAIL_LABELS[String(v)] ?? String(v).replace(/_/g, " ");
-
-const fieldText = (k: string, v: unknown) =>
-  k === "submitted_at"
-    ? new Date(String(v)).toLocaleString("en-US", { timeZone: "America/Detroit", dateStyle: "medium", timeStyle: "short" }) + " ET"
-    : k === "request_type"
-      ? requestLabel(v)
-      : k === "customer_type"
-        ? ((CUSTOMER_LABELS as Record<string, string>)[String(v)] ?? String(v).replace(/_/g, " "))
-        : String(v);
-
-/** Lead email body: the visitor's details, plus a link to the full conversation in the dashboard. */
-function leadEmailHtml(record: Record<string, unknown>, sessionUrl: string | null) {
-  const rows = LEAD_FIELD_LABELS.filter(([k]) => record[k])
-    .map(([k, label]) => {
-      let v = escapeHtml(fieldText(k, record[k])).replace(/\n/g, "<br>");
-      if (k === "email") v = `<a href="mailto:${v}">${v}</a>`;
-      if (k === "phone") v = `<a href="tel:${escapeHtml(String(record[k]).replace(/[^\d+]/g, ""))}">${v}</a>`;
-      return `<tr><td style="padding:6px 16px 6px 0;color:#66706a;vertical-align:top;white-space:nowrap">${label}</td><td style="padding:6px 0">${v}</td></tr>`;
-    })
-    .join("");
-  const link = sessionUrl
-    ? `<p style="margin:20px 0 0"><a href="${escapeHtml(sessionUrl)}" style="background:#1f5130;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:600">View the full conversation</a></p>`
-    : "";
-  return `<div style="font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1d2320;font-size:15px;line-height:1.5;max-width:560px">
-<h2 style="color:#1f5130;margin:0 0 4px">New lead from the website assistant</h2>
-<p style="margin:0 0 16px;color:#66706a">Reply to this email to answer the visitor directly.</p>
-<table style="border-collapse:collapse">${rows}</table>${link}</div>`;
-}
-
-function leadEmailText(record: Record<string, unknown>, sessionUrl: string | null) {
-  const lines = LEAD_FIELD_LABELS.filter(([k]) => record[k]).map(([k, label]) => `${label}: ${fieldText(k, record[k])}`);
-  return ["New lead from the website assistant", "", ...lines, ...(sessionUrl ? ["", `Full conversation: ${sessionUrl}`] : [])].join("\n");
-}
-
 export async function submitLead(raw: unknown, ctx: { sessionId?: string } = {}) {
   const lead = LeadInput.parse(raw);
   if (!lead.email) {
@@ -425,7 +368,7 @@ export async function submitLead(raw: unknown, ctx: { sessionId?: string } = {})
           from: process.env.LEAD_FROM_EMAIL || "Permaloc Chatbot <onboarding@resend.dev>",
           to: process.env.LEAD_TO_EMAIL.split(",").map((s) => s.trim()),
           reply_to: lead.email || undefined,
-          subject: `New website lead: ${lead.name}${lead.company ? ` (${lead.company})` : ""} - ${requestLabel(lead.request_type)}`,
+          subject: leadEmailSubject(record),
           html: leadEmailHtml(record, sessionUrl),
           text: leadEmailText(record, sessionUrl),
         }),
@@ -441,10 +384,6 @@ export async function submitLead(raw: unknown, ctx: { sessionId?: string } = {})
     return { ok: false, message: "Saving the request failed. Give the visitor Permaloc's phone/email from the knowledge base instead." };
   }
   return { ok: true, message: deliveries.length ? "The sales team has the request and will follow up." : "Request recorded for the sales team." };
-}
-
-function escapeHtml(s: string) {
-  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 }
 
 export async function runTool(
