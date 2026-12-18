@@ -110,6 +110,8 @@ export default function Chat({ embedded }: { embedded: boolean }) {
       });
       if (!res.ok || !res.body) {
         const err = await res.json().catch(() => ({}));
+        // The Vercel Firewall rate limit answers 429 with its own page, not our JSON.
+        if (res.status === 429) throw new Error(err.error || "You're sending messages quickly. Please wait a minute and try again.");
         throw new Error(err.error || "Request failed");
       }
       const reader = res.body.getReader();
