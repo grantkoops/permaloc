@@ -36,6 +36,26 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
     ["Tools used", s.tools_used.join(", ") || "–"],
   ];
 
+  const host = (u: string) => u.replace(/^https?:\/\/(www\.)?/, "");
+  const first = s.attribution?.first;
+  const firstText = first && [s.first_channel, [first.source, first.medium].filter(Boolean).join(" / ") || (first.referrer ? host(first.referrer) : ""), first.campaign]
+    .filter(Boolean)
+    .join(" · ");
+  const firstDate = first?.ts ? dateTime(new Date(first.ts), TZ) : "";
+  const source: [string, React.ReactNode][] = [
+    ["Channel", s.channel],
+    ["Source / medium", [s.utm_source, s.utm_medium].filter(Boolean).join(" / ") || null],
+    ["Campaign", s.utm_campaign],
+    ["Term", s.utm_term],
+    ["Content", s.utm_content],
+    ["Referrer", s.referrer ? host(s.referrer) : null],
+    ["Landing page", s.landing_page ? host(s.landing_page) : null],
+    ["Google click ID", s.gclid],
+    ["Meta click ID", s.fbclid],
+    ["GA4 client ID", s.ga_client_id],
+    ["First visit", firstText && (firstText !== s.channel || firstDate) ? `${firstText}${firstDate ? ` · ${firstDate}` : ""}` : null],
+  ];
+
   return (
     <Shell active="sessions">
       <p><Link href="/sessions" className="link">← All sessions</Link></p>
@@ -51,6 +71,16 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
             ))}
           </dl>
         </section>
+        {source.some(([, v]) => v) && (
+          <section className="card">
+            <h3>Traffic source</h3>
+            <dl className="facts">
+              {source.filter(([, v]) => v).map(([k, v]) => (
+                <div key={k}><dt>{k}</dt><dd>{v}</dd></div>
+              ))}
+            </dl>
+          </section>
+        )}
         </div>
         <section className="card">
           <h3>Transcript</h3>

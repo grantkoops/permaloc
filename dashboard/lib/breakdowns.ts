@@ -42,6 +42,19 @@ export function breakdowns(o: Overview, f: Filters, path: string) {
       })),
     },
     cities: { title: "Cities", total: t.sessions, items: o.cities.map((r) => ({ label: r.key ?? "Unknown", sub: r.key2 ?? undefined, value: r.n })) },
+    channels: {
+      title: "Traffic channels",
+      note: "What brought the visit where the chat started",
+      total: t.sessions,
+      items: items(o.channels, (r) => r.key ?? "Not recorded"),
+    },
+    campaigns: {
+      title: "Campaigns",
+      note: "From utm_campaign",
+      total: t.sessions,
+      empty: "No campaign-tagged visits in this range",
+      items: o.campaigns.map((r) => ({ label: r.key ?? "", sub: r.key2 || undefined, value: r.n })),
+    },
     pages: {
       title: "Pages where chats started",
       total: t.sessions,

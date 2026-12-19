@@ -127,7 +127,7 @@ export async function overview(f: Filters, b: Bounds, full = false) {
     sql<Row[]>`select ${expr} as key, count(*)::int as n from ${from} ${w} group by 1 order by 2 desc, 1 limit ${limit}`;
   const unit = b.unit;
 
-  const [totals, trend, countries, regions, cities, conclusions, productsDiscussed, productsRecommended, applications, topics, requests, sentiment, pages] =
+  const [totals, trend, countries, regions, cities, conclusions, productsDiscussed, productsRecommended, applications, topics, requests, sentiment, pages, channels, campaigns] =
     await Promise.all([
       sql<Totals[]>`
         select count(*)::int as sessions,
@@ -165,9 +165,12 @@ export async function overview(f: Filters, b: Bounds, full = false) {
       sql<Row[]>`select lead_request_type as key, count(*)::int as n from chat_sessions ${w} and lead_submitted group by 1 order by 2 desc limit 8`,
       top(sql`sentiment`, 4),
       top(sql`page_url`, L(8)).then((r) => r.filter((x) => x.key)),
+      top(sql`channel`, 10),
+      sql<Row[]>`select utm_campaign as key, coalesce(utm_source, '') || case when utm_medium is null then '' else ' / ' || utm_medium end as key2,
+          count(*)::int as n from chat_sessions ${w} and utm_campaign is not null group by 1, 2 order by 3 desc, 1 limit ${L(8)}`,
     ]);
 
-  return { totals: totals[0], trend, countries, regions, cities, conclusions, productsDiscussed, productsRecommended, applications, topics, requests, sentiment, pages };
+  return { totals: totals[0], trend, countries, regions, cities, conclusions, productsDiscussed, productsRecommended, applications, topics, requests, sentiment, pages, channels, campaigns };
 }
 
 export type SessionRow = {
@@ -200,6 +203,8 @@ export async function sessions(f: Filters, b: Bounds, page = 1, perPage = 50) {
   return { rows, total };
 }
 
+type Touch = { source?: string; medium?: string; campaign?: string; referrer?: string; landing?: string; ts?: number };
+
 export type SessionDetail = SessionRow & {
   visitor_id: string | null;
   page_url: string | null;
@@ -210,6 +215,19 @@ export type SessionDetail = SessionRow & {
   transferred_to_specialist: boolean;
   rep_lookup_region: string | null;
   transcript: { role: string; content: string }[] | null;
+  channel: string | null;
+  first_channel: string | null;
+  referrer: string | null;
+  landing_page: string | null;
+  utm_source: string | null;
+  utm_medium: string | null;
+  utm_campaign: string | null;
+  utm_term: string | null;
+  utm_content: string | null;
+  gclid: string | null;
+  fbclid: string | null;
+  ga_client_id: string | null;
+  attribution: { first?: Touch; last?: Touch } | null;
   lead_details: {
     name?: string;
     email?: string;
@@ -245,6 +263,10 @@ export async function exportRows(f: Filters, b: Bounds) {
       lead_details->>'name' as lead_name, lead_details->>'email' as lead_email, lead_details->>'phone' as lead_phone,
       lead_details->>'company' as lead_company, lead_details->>'location' as lead_location,
       lead_details->>'products_of_interest' as lead_products, lead_details->>'project_details' as lead_project_details,
-      lead_details->>'submitted_at' as lead_submitted_at, lead_details->>'via' as lead_via
+      lead_details->>'submitted_at' as lead_submitted_at, lead_details->>'via' as lead_via,
+      channel, referrer, landing_page, utm_source, utm_medium, utm_campaign, utm_term, utm_content, gclid, fbclid, ga_client_id,
+      first_channel, attribution->'first'->>'source' as first_utm_source, attribution->'first'->>'medium' as first_utm_medium,
+      attribution->'first'->>'campaign' as first_utm_campaign, attribution->'first'->>'referrer' as first_referrer,
+      attribution->'first'->>'landing' as first_landing_page
     from chat_sessions ${where(sql, f, b)} order by started_at desc limit 50000`;
 }

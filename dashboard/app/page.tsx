@@ -85,6 +85,7 @@ function Body({ f, b, kpis, o, recent }: Data) {
         <DrillCard title="Location" href={href("/locations", f)} parts={[d.regions, d.countries]} />
         <DrillCard title="Products" href={href("/products", f)} parts={[d.discussed, d.recommended]} />
         <DrillCard title="Conversations" href={href("/conversations", f)} parts={[d.conclusions, d.sentiment, d.topics]} top={3} />
+        <DrillCard title="Traffic source" href={href("/sessions", f)} parts={[d.channels, d.campaigns, d.pages]} top={4} />
       </div>
     </>
   );
