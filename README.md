@@ -70,4 +70,4 @@ For production, set `ALLOWED_FRAME_ANCESTORS="https://www.permaloc.com https://p
 
 The default model is `claude-opus-5-5` at `CHAT_EFFORT=low`. The knowledge base is prompt-cached, so repeat questions mostly read from cache. To cut cost per conversation, set `CHAT_MODEL=claude-sonnet-5-5` or `claude-haiku-5-5`. Server-side refusal fallback is enabled (`fallbacks: "default"`).
 
-The in-memory rate limit (20 messages per minute per IP) is best effort only. Before launch, add a Vercel Firewall rate-limit rule on `/api/chat`.
+The in-memory rate limit (20 messages per minute per IP) is best effort only. A Vercel Firewall rule ("Rate limit chat": 30 POST requests per minute per IP on `/api/chat`) is the real limit; keep it enabled.

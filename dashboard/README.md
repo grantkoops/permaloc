@@ -69,3 +69,7 @@ Open http://localhost:3001. Remove the demo data with `DATABASE_URL=postgres://â
 ## Cost
 
 AI labeling makes one Claude call per new or updated conversation every 30 minutes (Vercel schedule `analyze-conversations` in `vercel.json`, calling `/api/analyze`), at low effort. The dashboard's **Refresh analysis** button needs `CHATBOT_URL` and the same `CRON_SECRET` as the chatbot. To lower the cost, set `ANALYTICS_MODEL=claude-haiku-5-5` on the chatbot project, or `ANALYTICS_CLASSIFY=off` to rely on rules only (you lose topics, visitor type, sentiment and summaries).
+
+## Traffic source
+
+Each conversation records where the visitor came from (channel, UTMs, ad click IDs, referrer, landing page, GA4 client ID), collected by the bubble script on the host site. See `docs/install-permaloc-com.md` section 5.
