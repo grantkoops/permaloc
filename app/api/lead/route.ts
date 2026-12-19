@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { leadDetails, recordFormLead } from "@/lib/analytics";
 import { CUSTOMER_TYPES, REQUEST_TYPES } from "@/lib/leadForm";
 import { LeadInput, submitLead } from "@/lib/tools";
+import { cleanAttribution } from "@/lib/attribution";
 
 // The chat window's contact form posts here. Same delivery as the assistant's submit_lead tool
 // (server log, plus email and/or webhook when configured), and the lead is saved with the session
@@ -54,7 +55,8 @@ export async function POST(req: Request) {
     project_details: str(body.project_details, 4000),
   });
 
-  const result = await submitLead(lead, { sessionId: typeof body.sessionId === "string" ? body.sessionId : undefined });
+  const attribution = cleanAttribution(body.attribution);
+  const result = await submitLead(lead, { sessionId: typeof body.sessionId === "string" ? body.sessionId : undefined, attribution });
   if ("error" in result) return Response.json({ error: result.error }, { status: 400 });
   if (!result.ok) return Response.json({ error: "We couldn't send that just now. Please try again, or contact Permaloc directly." }, { status: 502 });
 
@@ -64,6 +66,7 @@ export async function POST(req: Request) {
         sessionId: body.sessionId as string,
         visitorId: typeof body.visitorId === "string" ? body.visitorId : undefined,
         pageUrl: typeof body.pageUrl === "string" ? body.pageUrl : undefined,
+        attribution,
         headers: req.headers,
         details: leadDetails(lead as Record<string, unknown>, "form"),
       }),

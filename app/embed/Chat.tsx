@@ -5,7 +5,7 @@ import type { DiagramSpec } from "@/lib/diagramTypes";
 import CrossSection from "./CrossSection";
 import { LEAF_PATH } from "@/lib/leafPath";
 import ContactForm from "./ContactForm";
-import { SESSION_KEY, analyticsMeta } from "./meta";
+import { SESSION_KEY, analyticsMeta, listenForHostContext, track, trackLead, type TrackEvent } from "./meta";
 import { productsMentioned, type CtaAction, type FormSpec, type RequestType } from "@/lib/leadForm";
 
 type Msg = {
@@ -58,6 +58,9 @@ export default function Chat({ embedded }: { embedded: boolean }) {
   const listRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
 
+  // Page and traffic source from the host page's bubble script.
+  useEffect(() => listenForHostContext(), []);
+
   // Keep the conversation across page navigations on the host site.
   useEffect(() => {
     try {
@@ -75,6 +78,7 @@ export default function Chat({ embedded }: { embedded: boolean }) {
   async function send(text: string) {
     const content = text.trim();
     if (!content || busy) return;
+    if (!messages.some((m) => m.role === "user")) track("first_message");
     const history: Msg[] = [...messages, { role: "user", content }];
     // Messages added by the window itself (the contact form) can put two assistant turns in a row: merge them.
     const apiHistory: { role: Msg["role"]; content: string }[] = [];
@@ -147,6 +151,8 @@ export default function Chat({ embedded }: { embedded: boolean }) {
             cta = Array.isArray(ev.actions) ? ev.actions : undefined;
           } else if (ev.type === "options") {
             options = Array.isArray(ev.options) ? ev.options : [];
+          } else if (ev.type === "track" && typeof ev.name === "string") {
+            track(ev.name as TrackEvent, ev.params && typeof ev.params === "object" ? ev.params : {});
           } else if (ev.type === "status") {
             setStatus(ev.text);
           } else if (ev.type === "error") {
@@ -180,7 +186,8 @@ export default function Chat({ embedded }: { embedded: boolean }) {
     setMessages((m) => [...m, { role: "assistant", content: intro, form: { request_type, ...summary } }]);
   }
 
-  function formSent(index: number, name: string) {
+  function formSent(index: number, name: string, requestType: string) {
+    trackLead(requestType, "form");
     const first = name.split(/\s+/)[0];
     setMessages((m) => [
       ...m.slice(0, index),
@@ -256,7 +263,7 @@ export default function Chat({ embedded }: { embedded: boolean }) {
                 <ContactForm
                   spec={m.form}
                   sent={!!m.form.sent}
-                  onSent={(name) => formSent(i, name)}
+                  onSent={(name, requestType) => formSent(i, name, requestType)}
                   history={messages.slice(0, i).map(({ role, content }) => ({ role, content }))}
                 />
               )}

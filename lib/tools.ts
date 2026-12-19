@@ -6,6 +6,7 @@ import type { DiagramSpec } from "./diagramTypes";
 import { catalogLines, catalogPartCount, jointWaste, lookupCatalog } from "./catalog";
 import { CUSTOMER_TYPES, REQUEST_TYPES, type FormSpec } from "./leadForm";
 import { leadEmailHtml, leadEmailSubject, leadEmailText } from "./leadEmail";
+import { describeTouch, type Attribution } from "./attribution";
 
 type BetaTool = Anthropic.Beta.BetaToolUnion;
 
@@ -332,12 +333,19 @@ function findSalesContact(raw: unknown) {
   };
 }
 
-export async function submitLead(raw: unknown, ctx: { sessionId?: string } = {}) {
+export async function submitLead(raw: unknown, ctx: { sessionId?: string; attribution?: Attribution | null } = {}) {
   const lead = LeadInput.parse(raw);
   if (!lead.email) {
     return { error: "Need the visitor's email address before submitting. Ask them for it." };
   }
-  const record = { ...lead, submitted_at: new Date().toISOString(), source: "website-chatbot" };
+  const a = ctx.attribution;
+  const record = {
+    ...lead,
+    submitted_at: new Date().toISOString(),
+    source: "website-chatbot",
+    // Where the visitor came from (this visit, and their first visit if it was different).
+    ...(a ? { traffic_source: describeTouch(a.last ?? a.first), first_traffic_source: describeTouch(a.first ?? a.last), landing_page: (a.last ?? a.first)?.landing } : {}),
+  };
   // Always visible in Vercel logs, so no lead is lost even with no delivery channel set up.
   console.log("[lead]", JSON.stringify(record));
 
@@ -391,7 +399,7 @@ export async function submitLead(raw: unknown, ctx: { sessionId?: string } = {})
 export async function runTool(
   name: string,
   input: unknown,
-  ctx: { sessionId?: string } = {},
+  ctx: { sessionId?: string; attribution?: Attribution | null } = {},
 ): Promise<{ content: string; isError: boolean; diagram?: DiagramSpec; form?: FormSpec }> {
   try {
     let result: unknown;

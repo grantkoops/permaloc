@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { after } from "next/server";
-import { newTurnSignals, noteToolCall, recordTurn } from "@/lib/analytics";
+import { newTurnSignals, noteToolCall, productsIn, recordTurn } from "@/lib/analytics";
+import { cleanAttribution } from "@/lib/attribution";
 import { buildSystemPrompt } from "@/lib/prompt";
 import type { CtaAction } from "@/lib/leadForm";
 import { buildTools, runTool } from "@/lib/tools";
@@ -54,13 +55,15 @@ export async function POST(req: Request) {
   // Analytics: what the visitor sent, plus what happened this turn (recorded after the response ends).
   const visitorHistory = messages.map((m) => ({ role: m.role, content: m.content as string }));
   const signals = newTurnSignals();
-  const meta = (body ?? {}) as { sessionId?: unknown; visitorId?: unknown; pageUrl?: unknown };
+  const meta = (body ?? {}) as { sessionId?: unknown; visitorId?: unknown; pageUrl?: unknown; attribution?: unknown };
+  const attribution = cleanAttribution(meta.attribution);
   if (typeof meta.sessionId === "string") {
     after(() =>
       recordTurn({
         sessionId: meta.sessionId as string,
         visitorId: typeof meta.visitorId === "string" ? meta.visitorId : undefined,
         pageUrl: typeof meta.pageUrl === "string" ? meta.pageUrl : undefined,
+        attribution,
         headers: req.headers,
         messages: visitorHistory,
         signals,
@@ -122,9 +125,11 @@ export async function POST(req: Request) {
           const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
           for (const t of toolUses) {
             send({ type: "status", text: statusFor(t.name) });
-            const r = await runTool(t.name, t.input, { sessionId: typeof meta.sessionId === "string" ? meta.sessionId : undefined });
+            const r = await runTool(t.name, t.input, { sessionId: typeof meta.sessionId === "string" ? meta.sessionId : undefined, attribution });
             noteToolCall(signals, t.name, t.input, r.content, r.isError);
             if (t.name === "submit_lead" && !r.isError) send({ type: "lead_submitted" });
+            // Milestones for the host page's analytics (Google Tag Manager). No personal details.
+            for (const ev of trackEvents(t.name, t.input, r.content, r.isError)) send({ type: "track", ...ev });
             if (r.diagram) send({ type: "diagram", spec: r.diagram });
             if (r.form) {
               formShown = true;
@@ -167,6 +172,35 @@ export async function POST(req: Request) {
   return new Response(stream, {
     headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" },
   });
+}
+
+/** Analytics events for a finished tool call: what happened, with a few non-personal details. */
+function trackEvents(name: string, input: unknown, resultJson: string, isError: boolean): { name: string; params: Record<string, string | number> }[] {
+  if (isError) return [];
+  const inp = (input ?? {}) as Record<string, unknown>;
+  let res: Record<string, unknown> = {};
+  try {
+    res = JSON.parse(resultJson);
+  } catch {}
+  if (res.error) return [];
+  const s = (v: unknown) => (typeof v === "string" ? v.slice(0, 100) : "");
+  if (name === "recommend_product" && res.status === "recommendation") {
+    return [{ name: "product_recommended", params: { product: productsIn(s(res.recommendation))[0] ?? "" } }];
+  }
+  if (name === "calculate_materials") {
+    const params: Record<string, string | number> = { product: productsIn(s(res.product))[0] ?? s(res.product) };
+    if (typeof inp.linear_feet === "number") params.linear_feet = inp.linear_feet;
+    return [{ name: "quantity_estimate", params }];
+  }
+  if (name === "find_sales_contact") return [{ name: "dealer_lookup", params: { region: s(inp.region).trim().toUpperCase().slice(0, 10) } }];
+  if (name === "submit_lead" && res.ok !== false) {
+    const requestType = s(inp.request_type);
+    return [
+      { name: "lead_submitted", params: { request_type: requestType, method: "chat" } },
+      ...(requestType === "quote" ? [{ name: "quote_submitted", params: { method: "chat" } }] : []),
+    ];
+  }
+  return [];
 }
 
 // Next-step buttons under a reply that reached a milestone (a recommendation, an estimate, a rep lookup,

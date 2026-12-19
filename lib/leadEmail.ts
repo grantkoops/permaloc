@@ -64,6 +64,9 @@ export function leadEmailHtml(lead: Lead, sessionUrl: string | null) {
   const email = str(lead.email);
   const phone = str(lead.phone);
   const location = str(lead.location);
+  const source = str(lead.traffic_source);
+  const firstSource = str(lead.first_traffic_source);
+  const landing = str(lead.landing_page);
   const products = str(lead.products_of_interest);
   const details = str(lead.project_details);
   const request = requestLabel(lead.request_type);
@@ -84,6 +87,7 @@ export function leadEmailHtml(lead: Lead, sessionUrl: string | null) {
     email && detailRow("Email", `<a href="mailto:${esc(email)}" style="color:${C.green};text-decoration:none">${esc(email)}</a>`),
     phone && detailRow("Phone", `<a href="tel:${esc(phone.replace(/[^\d+]/g, ""))}" style="color:${C.green};text-decoration:none">${esc(phone)}</a>`),
     location && detailRow("Location", esc(location)),
+    source && detailRow("Source", esc(source) + (firstSource && firstSource !== source ? `<div style="font-size:13px;color:${C.muted};margin-top:2px">First visit: ${esc(firstSource)}</div>` : "") + (landing ? `<div style="font-size:13px;color:${C.muted};margin-top:2px">Landing page: ${esc(landing.replace(/^https?:\/\//, ""))}</div>` : "")),
   ]
     .filter(Boolean)
     .join("");
@@ -129,7 +133,7 @@ ${details ? section("Project details", `<div style="background:${C.tint};border-
 
 ${productTags ? section("Products", productTags) : ""}
 
-${rows ? section("Contact", `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-top:1px solid ${C.line}">${rows}</table>`) : ""}
+${rows ? section("Contact &amp; source", `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-top:1px solid ${C.line}">${rows}</table>`) : ""}
 
 ${sessionUrl ? `<tr><td style="padding:0 28px 26px"><a href="${esc(sessionUrl)}" style="font-family:${C.font};font-size:14px;font-weight:600;color:${C.green};text-decoration:none">View the full conversation &rarr;</a></td></tr>` : ""}
 
@@ -149,6 +153,9 @@ export function leadEmailText(lead: Lead, sessionUrl: string | null) {
     ["Phone", str(lead.phone)],
     ["Location", str(lead.location)],
     ["Products", str(lead.products_of_interest)],
+    ["Source", str(lead.traffic_source)],
+    ["First visit", str(lead.first_traffic_source) !== str(lead.traffic_source) ? str(lead.first_traffic_source) : ""],
+    ["Landing page", str(lead.landing_page)],
   ];
   const blocks = [
     [`NEW LEAD: ${requestLabel(lead.request_type).toUpperCase()}`, lead.submitted_at ? when(lead.submitted_at) : ""],

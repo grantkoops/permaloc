@@ -27,7 +27,7 @@ export default function ContactForm({
 }: {
   spec: FormSpec;
   sent: boolean;
-  onSent: (name: string) => void;
+  onSent: (name: string, requestType: string) => void;
   history?: ChatLine[];
 }) {
   const [requestType, setRequestType] = useState<RequestType>(
@@ -117,7 +117,7 @@ export default function ContactForm({
         if (data.fields) setErrors(data.fields);
         throw new Error(data.error || "Something went wrong. Please try again.");
       }
-      onSent(name.trim());
+      onSent(name.trim(), requestType);
     } catch (err) {
       setStatus("error");
       setMessage((err as Error).message);

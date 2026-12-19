@@ -1,6 +1,11 @@
 /* Permaloc chat bubble. Usage:
  * <script src="https://permaloc.vercel.app/widget.js" defer></script>
- * Optional: data-color, data-position="left", data-teaser="..."
+ * Optional: data-color, data-position="left", data-teaser="...",
+ *           data-attribution="off" (don't remember where the visitor came from; no cookie is set)
+ *
+ * Traffic source: remembers the first and latest source (UTMs, ad click ids, referrer, landing page)
+ * in a 90-day first-party cookie "plc_attr" and passes them to the chat for the reports.
+ * Events: pushes permaloc_chat_* events into window.dataLayer for Google Tag Manager.
  */
 (function () {
   if (window.__permalocChat) return;
@@ -13,6 +18,77 @@
   var color = script.getAttribute("data-color") || "#1f5130";
   var side = script.getAttribute("data-position") === "left" ? "left" : "right";
   var teaserText = script.getAttribute("data-teaser");
+  var trackSource = script.getAttribute("data-attribution") !== "off";
+
+  // ---------- traffic source ----------
+  var COOKIE = "plc_attr";
+  function readCookie(name) {
+    var m = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
+    return m ? m[1] : null;
+  }
+  function pagePath(u) {
+    try { var x = new URL(u, location.href); return (x.origin + x.pathname).slice(0, 300); } catch (e) { return ""; }
+  }
+  function loadAttribution() {
+    try { return JSON.parse(decodeURIComponent(readCookie(COOKIE) || "")) || {}; } catch (e) { return {}; }
+  }
+  function saveAttribution(a) {
+    try {
+      var host = location.hostname.replace(/^www\./, "");
+      var domain = /^[\d.]+$/.test(host) || host.indexOf(".") < 0 ? "" : "; domain=." + host;
+      document.cookie = COOKIE + "=" + encodeURIComponent(JSON.stringify(a)) + "; path=/; max-age=7776000; SameSite=Lax" + domain +
+        (location.protocol === "https:" ? "; Secure" : "");
+    } catch (e) {}
+  }
+  // The source of this page view, if it has one: campaign tags, an ad click id, or an outside referrer.
+  function currentTouch() {
+    var q = new URLSearchParams(location.search), t = {}, found = false;
+    [["utm_source", "source"], ["utm_medium", "medium"], ["utm_campaign", "campaign"], ["utm_term", "term"], ["utm_content", "content"],
+     ["gclid", "gclid"], ["gbraid", "gbraid"], ["wbraid", "wbraid"], ["fbclid", "fbclid"]].forEach(function (p) {
+      var v = q.get(p[0]);
+      if (v) { t[p[1]] = v.slice(0, 200); found = true; }
+    });
+    var ref = document.referrer, refHost = "";
+    try { refHost = ref ? new URL(ref).hostname : ""; } catch (e) {}
+    var bare = function (h) { return h.replace(/^www\./, ""); };
+    if (refHost && bare(refHost) !== bare(location.hostname)) { t.referrer = pagePath(ref); found = true; }
+    if (!found) return null;
+    t.landing = pagePath(location.href);
+    t.ts = Date.now();
+    return t;
+  }
+  var attribution = {};
+  if (trackSource) {
+    attribution = loadAttribution();
+    var touch = currentTouch();
+    if (touch) attribution.last = touch;
+    if (!attribution.first) attribution.first = touch || { landing: pagePath(location.href), ts: Date.now() };
+    if (!attribution.last) attribution.last = attribution.first;
+    saveAttribution(attribution);
+  }
+  // GA4 client id from the site's own _ga cookie ("GA1.1.123456789.1700000000" -> "123456789.1700000000").
+  function gaClientId() {
+    var m = (readCookie("_ga") || "").match(/(\d+\.\d+)$/);
+    return m ? m[1] : undefined;
+  }
+  function chatContext() {
+    var ctx = { pageUrl: pagePath(location.href) };
+    if (trackSource) ctx.attribution = { first: attribution.first, last: attribution.last, gaClientId: gaClientId() };
+    return ctx;
+  }
+
+  // ---------- events for Google Tag Manager ----------
+  var EVENTS = { open: 1, first_message: 1, product_recommended: 1, quantity_estimate: 1, dealer_lookup: 1, lead_submitted: 1, quote_submitted: 1 };
+  function track(name, params) {
+    if (!EVENTS[name]) return;
+    var ev = { event: "permaloc_chat_" + name };
+    for (var k in params || {}) {
+      var v = params[k];
+      if (typeof v === "string") ev[k] = v.slice(0, 100);
+      else if (typeof v === "number" && isFinite(v)) ev[k] = v;
+    }
+    (window.dataLayer = window.dataLayer || []).push(ev);
+  }
 
   var css =
     "#plc-btn{position:fixed;bottom:20px;" + side + ":20px;width:60px;height:60px;border-radius:50%;border:0;cursor:pointer;" +
@@ -62,14 +138,29 @@
     frame.setAttribute("aria-hidden", open ? "false" : "true");
     btn.innerHTML = open ? closeIcon : chatIcon;
     btn.setAttribute("aria-label", open ? "Close chat" : "Open chat");
-    if (open) hideTeaser();
+    if (open) {
+      hideTeaser();
+      if (!openTracked) {
+        openTracked = true;
+        track("open", { page_path: location.pathname });
+      }
+    }
   }
+  var openTracked = false;
+  // Give the chat the page and traffic source once it has loaded (and again if it asks).
+  function sendContext() {
+    if (frame.contentWindow) frame.contentWindow.postMessage({ type: "permaloc-chat:context", context: chatContext() }, origin);
+  }
+  frame.addEventListener("load", sendContext);
 
   btn.addEventListener("click", function () {
     setOpen(!frame.classList.contains("open"));
   });
   window.addEventListener("message", function (e) {
-    if (e.origin === origin && e.data && e.data.type === "permaloc-chat:close") setOpen(false);
+    if (e.origin !== origin || e.source !== frame.contentWindow || !e.data) return;
+    if (e.data.type === "permaloc-chat:close") setOpen(false);
+    else if (e.data.type === "permaloc-chat:ready") sendContext();
+    else if (e.data.type === "permaloc-chat:event") track(String(e.data.name), e.data.params);
   });
 
   document.body.appendChild(frame);

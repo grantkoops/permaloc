@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import postgres from "postgres";
+import { channelOf, type Attribution } from "./attribution";
 import { z } from "zod";
 
 // Session analytics for the reporting dashboard (see dashboard/).
@@ -80,6 +81,19 @@ create table if not exists chat_sessions (
 create index if not exists chat_sessions_started_at_idx on chat_sessions (started_at desc);
 create index if not exists chat_sessions_visitor_idx on chat_sessions (visitor_id);
 alter table chat_sessions add column if not exists lead_details jsonb;
+alter table chat_sessions add column if not exists channel text;
+alter table chat_sessions add column if not exists first_channel text;
+alter table chat_sessions add column if not exists referrer text;
+alter table chat_sessions add column if not exists landing_page text;
+alter table chat_sessions add column if not exists utm_source text;
+alter table chat_sessions add column if not exists utm_medium text;
+alter table chat_sessions add column if not exists utm_campaign text;
+alter table chat_sessions add column if not exists utm_term text;
+alter table chat_sessions add column if not exists utm_content text;
+alter table chat_sessions add column if not exists gclid text;
+alter table chat_sessions add column if not exists fbclid text;
+alter table chat_sessions add column if not exists ga_client_id text;
+alter table chat_sessions add column if not exists attribution jsonb;
 `;
 
 // Trigram indexes so the dashboard's search box (summary / transcript "contains") stays fast as
@@ -228,6 +242,7 @@ export type RecordInput = {
   sessionId: string;
   visitorId?: string;
   pageUrl?: string;
+  attribution?: Attribution | null;
   headers: Headers;
   messages: { role: string; content: string }[]; // the visitor's history, as sent
   signals: TurnSignals;
@@ -235,6 +250,32 @@ export type RecordInput = {
 
 const ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 export const validId = (v: unknown): v is string => typeof v === "string" && ID_RE.test(v);
+
+/**
+ * Save where the visitor came from, once per conversation: columns hold the latest source
+ * (what brought this visit); the full first/latest record is kept in the attribution column.
+ */
+async function saveAttribution(sql: Sql, sessionId: string, a?: Attribution | null) {
+  if (!a) return;
+  const t = a.last ?? a.first ?? {};
+  const n = (v?: string) => v ?? null;
+  await sql`
+    update chat_sessions set
+      channel = coalesce(channel, ${channelOf(a.last ?? a.first)}),
+      first_channel = coalesce(first_channel, ${channelOf(a.first ?? a.last)}),
+      referrer = coalesce(referrer, ${n(t.referrer)}),
+      landing_page = coalesce(landing_page, ${n(t.landing)}),
+      utm_source = coalesce(utm_source, ${n(t.source)}),
+      utm_medium = coalesce(utm_medium, ${n(t.medium)}),
+      utm_campaign = coalesce(utm_campaign, ${n(t.campaign)}),
+      utm_term = coalesce(utm_term, ${n(t.term)}),
+      utm_content = coalesce(utm_content, ${n(t.content)}),
+      gclid = coalesce(gclid, ${n(t.gclid ?? t.gbraid ?? t.wbraid)}),
+      fbclid = coalesce(fbclid, ${n(t.fbclid)}),
+      ga_client_id = coalesce(ga_client_id, ${n(a.gaClientId)}),
+      attribution = coalesce(attribution, ${sql.json(a)})
+    where id = ${sessionId}`;
+}
 
 /** Upsert the session row after a turn, then (optionally) classify the conversation. */
 export async function recordTurn(input: RecordInput) {
@@ -288,6 +329,7 @@ export async function recordTurn(input: RecordInput) {
       returning lead_submitted, transferred_to_specialist, recommended_product, rep_lookup_region, tools_used, user_messages`;
 
     await sql`update chat_sessions set outcome = ${ruleOutcome(row)} where id = ${input.sessionId}`;
+    await saveAttribution(sql, input.sessionId, input.attribution);
 
     // The AI analysis (topics, conclusion, summary...) runs on a schedule, not per message: see analyzePending.
   } catch (e) {
@@ -346,6 +388,7 @@ export async function recordFormLead(input: {
   sessionId: string;
   visitorId?: string;
   pageUrl?: string;
+  attribution?: Attribution | null;
   headers: Headers;
   details: LeadDetails;
 }) {
@@ -372,6 +415,7 @@ export async function recordFormLead(input: {
         lead_details = excluded.lead_details,
         outcome = 'lead_submitted',
         conclusion = case when chat_sessions.conclusion is null then null else 'lead_submitted' end`;
+    await saveAttribution(sql, input.sessionId, input.attribution);
   } catch (e) {
     console.error("[analytics] lead record failed", (e as Error).message);
   }
