@@ -149,7 +149,7 @@
   var openTracked = false;
   // Give the chat the page and traffic source once it has loaded (and again if it asks).
   function sendContext() {
-    if (frame.contentWindow) frame.contentWindow.postMessage({ type: "permaloc-chat:context", context: chatContext() }, origin);
+    if (loaded && frame.contentWindow) frame.contentWindow.postMessage({ type: "permaloc-chat:context", context: chatContext() }, origin);
   }
   frame.addEventListener("load", sendContext);
 
