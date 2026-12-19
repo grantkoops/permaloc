@@ -87,7 +87,7 @@ The current portfolio (https://permaloc.com/edging/ and https://permaloc.com/pro
 
 **General length rule (FAQ):** landscape edgings come in 8 ft or 16 ft lengths. Hardscape restraints (the L-shaped and green-build types) come in 8 ft lengths only. ResinStop is an exception at 7.5 ft.
 
-**General stake rule (FAQ):** standard stakes for aluminum edging are 12 in. tall. Permaloc also makes 18 in. and 24 in. stakes for special applications. "Each 8' piece includes 3 stakes and each 16' piece includes 5 stakes" (PermaStrip 16 ft includes 8; see below). The stakes are barbed. Maximum stakes per piece (catalog): 8 ft pieces take 3; 16 ft CleanLine, ProLine and ProSlide LT take up to 8; 16 ft ProSlide takes its 5 included.
+**General stake rule (FAQ):** standard stakes for aluminum edging are 12 in. tall. Permaloc also makes 18 in. and 24 in. stakes for special applications. "Each 8' piece includes 3 stakes and each 16' piece includes 5 stakes" (PermaStrip 16 ft includes 8; see below). The stakes are barbed. Maximum stakes per piece: 8 ft pieces take 3; 16 ft CleanLine, ProLine and ProSlide LT take up to 8; 16 ft ProSlide takes its 5 included (confirmed by Permaloc: ProSlide maximum is 5 on 16 ft and 3 on 8 ft).
 
 Sources: https://permaloc.com/edging/ · https://permaloc.com/products/ · https://permaloc.com/faq/
 
@@ -132,7 +132,7 @@ Sources: https://permaloc.com/edging/ · https://permaloc.com/products/ · https
 - **Piece lengths:** 8 ft and 16 ft.
 - **Finishes:** Mill, Black DuraFlex, Green DuraFlex, Bronze DuraFlex, Black Anodized.
 - **Connection:** sections **telescope/slide together** using channels along the top and bottom edges. The joint needs no stake, so stakes can be spaced evenly along the section.
-- **Stakes:** heavy-duty 12 in. interlocking aluminum stakes; 3 per 8 ft piece and 5 per 16 ft piece. Per the catalog, a 16 ft ProSlide piece takes a maximum of 5 stakes (the 5 included). A "No Loops" 16 ft version (60100NL) includes 4.
+- **Stakes:** heavy-duty 12 in. interlocking aluminum stakes; 3 per 8 ft piece and 5 per 16 ft piece. A 16 ft ProSlide piece takes a maximum of 5 stakes (the 5 included) and an 8 ft piece a maximum of 3, as confirmed by Permaloc. A "No Loops" 16 ft version (60100NL) includes 4.
 - **Accessories:** 4" mill-finish ProSlide corner set.
 - **URL:** https://permaloc.com/edging/proslide/
 
@@ -251,7 +251,7 @@ Sources: https://permaloc.com/faq/ · https://permaloc.com/blog/how-to-install-l
 - **What lengths?** Landscape edging comes in 8 ft or 16 ft pieces. L-shaped hardscape and green-build restraints come in 8 ft only.
 - **Are stakes included?** Yes. Each 8 ft piece includes 3 stakes and each 16 ft piece includes 5 (PermaStrip 16 ft includes 8 per its spec; CleanLine XL uses 18 in. stakes).
 - **Stake length?** 12 in. standard. 18 in. and 24 in. stakes are made for special applications.
-- **Can I add stakes?** An 8 ft piece has no extra stake pockets. A 16 ft CleanLine, ProLine or ProSlide LT piece takes up to 3 more (8 total); a 16 ft ProSlide piece takes only its 5 (catalog).
+- **Can I add stakes?** An 8 ft piece has no extra stake pockets. A 16 ft CleanLine, ProLine or ProSlide LT piece takes up to 3 more (8 total); a 16 ft ProSlide piece takes only its 5, and an 8 ft ProSlide only its 3.
 - **What circle can one piece make?** An 8 ft piece makes a circle of 7'4" circumference, 2'4" diameter, 1'2" radius. A 16 ft piece makes a circle about 4'11" in diameter.
 - **Will it rust?** The aluminum "will not rust, rot, or break down in any way."
 - **Will it heave out of the ground?** The extrusion is designed to resist frost heave, the connections are engineered not to separate underground, and the 12 in. barbed stakes hold it in place.
